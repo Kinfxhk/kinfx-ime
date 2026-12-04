@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int g_deploy_ok = 0;
@@ -290,6 +291,34 @@ static int take_commit(RimeApi* api, RimeSessionId sid, char* buf, size_t n) {
   if (c.text) snprintf(buf, n, "%s", c.text);
   api->free_commit(&c);
   return buf[0] != 0;
+}
+
+static int run_argv(char* const argv[]) {
+  pid_t pid = fork();
+  if (pid < 0) return 0;
+  if (pid == 0) {
+    execvp(argv[0], argv);
+    _exit(127);
+  }
+  int st = 0;
+  if (waitpid(pid, &st, 0) < 0) return 0;
+  return WIFEXITED(st) && WEXITSTATUS(st) == 0;
+}
+
+/* vd1, then Shift+kc. Concatenates every commit (好 + the parenthesis). */
+static void type_vd_shift(RimeApi* api, RimeSessionId sid, int kc, char* got,
+                          size_t n) {
+  got[0] = 0;
+  api->clear_composition(sid);
+  drain_commit(api, sid);
+  const int keys[] = {'v', 'd', '1'};
+  for (int k = 0; k < 4; ++k) {
+    if (k < 3) api->process_key(sid, keys[k], 0);
+    else api->process_key(sid, kc, 1 /* Shift */);
+    char part[128];
+    if (take_commit(api, sid, part, sizeof part))
+      strncat(got, part, n - strlen(got) - 1);
+  }
 }
 
 static int snap_menu(RimeApi* api, RimeSessionId sid, Snap* s) {
@@ -860,6 +889,29 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
            open ? " list-open" : "", good ? "" : " FAIL");
     ok = ok && good;
   }
+  /* Host default (ascii_punct_default false): Shift+9 as keycode 9 / KP_9
+     follows ascii_punct, not full_shape. parenleft (0x28) stays with the
+     punctuator and is covered above. Options are restored for later cases. */
+  {
+    const struct { int ascii_punct; int full; int kc; const char* want; } w[] = {
+        {1, 0, 0x39, "好("},
+        {1, 0, 0xffb9, "好("},
+        {0, 1, 0x39, "好（"},
+    };
+    for (int i = 0; i < (int)(sizeof w / sizeof w[0]); ++i) {
+      api->set_option(sid, "ascii_punct", w[i].ascii_punct);
+      api->set_option(sid, "full_shape", w[i].full);
+      char got[256];
+      type_vd_shift(api, sid, w[i].kc, got, sizeof got);
+      int good = strcmp(got, w[i].want) == 0;
+      printf("assoc-shift-width punct=%d full=%d 0x%x → '%s' (want '%s')%s\n",
+             w[i].ascii_punct, w[i].full, w[i].kc, got, w[i].want,
+             good ? "" : " FAIL");
+      ok = ok && good;
+    }
+    api->set_option(sid, "ascii_punct", False);
+    api->set_option(sid, "full_shape", False);
+  }
   /* v0.5.12: an outside clear after a pick (Weasel focus change) must close the
      list for good. The first clear is Weasel's own post-pick clear and re-arms. */
   {
@@ -1092,6 +1144,121 @@ static int assert_win_table(RimeApi* api, RimeSessionId sid) {
   return ok;
 }
 
+/* english/ascii_punct_default is a schema flag (KINFX Input overlay), not a
+   runtime option, and the stock smoke schema leaves it false. Patch a private
+   copy so this does not rewrite the caller's user dir. The regression is
+   Shift+9 as keycode 9 with half_shape and ascii_punct off: that must commit
+   "(", not "（". `a and b or c` falls through when full_shape() is false. */
+static int assert_wide_paren_overlay(RimeApi* api, const char* user_dir,
+                                     const char* shared) {
+  int ok = 0;
+  int live = 1;
+  int have_tmp = 0;
+  char tmp[] = "/tmp/kinfx-paren-XXXXXX";
+  char copy[4096];
+  char yaml[4096];
+  RimeSessionId sid = 0;
+  RIME_STRUCT(RimeTraits, traits);
+
+  if (!mkdtemp(tmp)) {
+    fprintf(stderr, "wide-paren: mkdtemp failed\n");
+    goto out;
+  }
+  have_tmp = 1;
+  if (snprintf(copy, sizeof copy, "%s/user", tmp) >= (int)sizeof copy) goto out;
+  {
+    char* cp_argv[] = {"cp", "-a", (char*)user_dir, copy, NULL};
+    if (!run_argv(cp_argv)) {
+      fprintf(stderr, "wide-paren: copy of user dir failed\n");
+      goto out;
+    }
+  }
+  if (snprintf(yaml, sizeof yaml, "%s/kinfx_quick.custom.yaml", copy) >=
+      (int)sizeof yaml)
+    goto out;
+  {
+    FILE* f = fopen(yaml, "w");
+    if (!f) {
+      fprintf(stderr, "wide-paren: custom yaml failed\n");
+      goto out;
+    }
+    fputs("patch:\n  \"english/ascii_punct_default\": true\n", f);
+    if (fclose(f) != 0) goto out;
+  }
+
+  api->finalize();
+  live = 0;
+  traits.shared_data_dir = shared;
+  traits.user_data_dir = copy;
+  traits.distribution_name = "KINFX-IME-Smoke";
+  traits.distribution_code_name = "kinfx-ime";
+  traits.distribution_version = "0.3.0";
+  traits.app_name = "rime.kinfx-ime-smoke";
+  traits.min_log_level = 2;
+  traits.log_dir = "";
+  api->setup(&traits);
+  api->set_notification_handler(on_notify, NULL);
+  api->initialize(&traits);
+  live = 1;
+  g_deploy_ok = 0;
+  /* Full check: an incremental pass ignores a newly added custom yaml when
+     the copied build is already newer than the schema source. */
+  if (api->start_maintenance(True)) api->join_maintenance_thread();
+  for (int i = 0; i < 100 && g_deploy_ok == 0; ++i) usleep(20000);
+
+  sid = api->create_session();
+  if (!sid || !api->select_schema(sid, "kinfx_quick")) {
+    fprintf(stderr, "wide-paren: session/schema failed\n");
+    if (sid) api->destroy_session(sid);
+    sid = 0;
+    goto out;
+  }
+  {
+    RimeConfig cfg = {0};
+    Bool flag = False;
+    int saw = 0;
+    if (api->schema_open("kinfx_quick", &cfg)) {
+      saw = api->config_get_bool(&cfg, "english/ascii_punct_default", &flag);
+      api->config_close(&cfg);
+    }
+    if (!saw || !flag) {
+      fprintf(stderr,
+              "wide-paren: ascii_punct_default not applied (saw=%d flag=%d deploy=%d)\n",
+              saw, flag, g_deploy_ok);
+      goto out;
+    }
+  }
+  {
+    const struct { int full; int ascii_punct; int kc; const char* want; } c[] = {
+        {0, 0, 0x39, "好("},
+        {0, 0, 0xffb9, "好("},
+        {1, 0, 0x39, "好（"},
+        {0, 1, 0x39, "好("},
+        {1, 1, 0x39, "好（"},
+    };
+    ok = 1;
+    for (int i = 0; i < (int)(sizeof c / sizeof c[0]); ++i) {
+      api->set_option(sid, "full_shape", c[i].full);
+      api->set_option(sid, "ascii_punct", c[i].ascii_punct);
+      char got[256];
+      type_vd_shift(api, sid, c[i].kc, got, sizeof got);
+      int good = strcmp(got, c[i].want) == 0;
+      printf("wide-paren full=%d ascii_punct=%d 0x%x → '%s' (want '%s')%s\n",
+             c[i].full, c[i].ascii_punct, c[i].kc, got, c[i].want,
+             good ? "" : " FAIL");
+      ok = ok && good;
+    }
+  }
+out:
+  if (sid) api->destroy_session(sid);
+  if (live) api->finalize();
+  if (have_tmp) {
+    char* rm_argv[] = {"rm", "-rf", tmp, NULL};
+    run_argv(rm_argv);
+  }
+  return ok;
+}
+
 int main(int argc, char** argv) {
   const char* user_dir =
       argc > 1 ? argv[1] : "/tmp/kinfx-ime-smoke-user";
@@ -1165,7 +1332,8 @@ int main(int argc, char** argv) {
   int ok_jyut = try_jyutping_tone(api, sid);
 
   api->destroy_session(sid);
-  api->finalize();
+  fflush(stdout);
+  int ok_paren = assert_wide_paren_overlay(api, user_dir, shared);
 
   printf(
       "\nRESULT page9:%s sel1:%s me:%s vd:%s or:%s win-top9:%s no丂:%s "
@@ -1179,12 +1347,14 @@ int main(int argc, char** argv) {
       ok_keys ? "PASS" : "FAIL", ok_hot ? "PASS" : "FAIL",
       ok_tab ? "PASS" : "FAIL", ok_one ? "PASS" : "FAIL",
       ok_hist ? "PASS" : "FAIL", ok_jyut ? "PASS" : "FAIL");
-  printf("RESULT2 page2:%s topout:%s v059:%s\n", ok_page2 ? "PASS" : "FAIL",
-         ok_topout ? "PASS" : "FAIL", ok_v059 ? "PASS" : "FAIL");
+  printf("RESULT2 page2:%s topout:%s v059:%s paren:%s\n", ok_page2 ? "PASS" : "FAIL",
+         ok_topout ? "PASS" : "FAIL", ok_v059 ? "PASS" : "FAIL",
+         ok_paren ? "PASS" : "FAIL");
   return (ok_page && ok_sel && ok_me && ok_vd && ok_or && ok_win &&
           ok_no_qiao && ok_mix && ok_phrase && ok_engmix && ok_assoc &&
           ok_keys && ok_hot && ok_tab &&
-          ok_one && ok_hist && ok_jyut && ok_page2 && ok_topout && ok_v059)
+          ok_one && ok_hist && ok_jyut && ok_page2 && ok_topout && ok_v059 &&
+          ok_paren)
              ? 0
              : 1;
 }
