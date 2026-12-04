@@ -56,7 +56,7 @@
 | --- | --- |
 | 零切換（預設） | 細楷英文詞直接打，空白上屏（`hello`␣→ hello）。安全詞表不允許上屏的（短詞、少見詞）就按一下左 Shift 上屏。大寫、email、URL 直出 |
 | 短詞（`of`、`to`、`on`…） | 打到一半按一下左 Shift：已打字母變英文（`of` Shift → of）。Linux 要先解除 Fcitx5 左 Shift 熱鍵（見下） |
-| 選字後的空白／標點 | `vd` 1 之後按空白＝打空格，按 `.`＝「。」（會關聯想詞）。想與 Windows 一樣（空白翻聯想頁）：`association/space: page` |
+| 選字後的空白／標點 | `vd` 1 之後按空白＝翻聯想頁（預設 `association/space: page`）。想打空格、收起聯想：`association/space: type`。按 `.`＝「。」 |
 | 持久英文 | `Control+Shift+2` 切換 `ascii_mode` |
 | 一定要切換才打英文 | 清空 `recognizer/patterns/uppercase` |
 
@@ -65,9 +65,9 @@
 | 開關 | 預設 | 作用 |
 | --- | --- | --- |
 | `english/empty_shift` | `noop` | 沒有輸入時按左 Shift：`noop` 什麼都不做；`ascii` 照 librime 切臨時英文（v0.5.1） |
-| `english/hold_min` | `4` | 英文開頭達到這個字母數之後，詞表沒有的詞也繼續保留；`0` 關 |
+| `english/hold_min` | `3` | 英文開頭達到這個字母數之後，詞表沒有的詞也繼續保留；`0` 關 |
 | `english/hold_extra` | `8` | 在上面的保留之上，最多再加多少個字母 |
-| `english/unknown_space_min` | `7`（v0.5.3 開發版試過 `5`，撞中文，改回） | 詞表沒有的詞，多少個字母或以上才可以按空白上屏（較短的用左 Shift） |
+| `english/unknown_space_min` | `5` | 詞表沒有的詞，多少個字母或以上才可以按空白上屏（較短的用左 Shift）。高頻中文詞仍然翻頁 |
 | `punctuator/half_shape` `/`、`\` | `/`、「、」 | `/` 直出；「、」由 `\` 出 |
 | Ctrl+. | — | 切中英文標點（`ascii_punct`），寫 code 用 |
 

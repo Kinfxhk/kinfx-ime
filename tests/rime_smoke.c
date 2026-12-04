@@ -257,8 +257,12 @@ enum {
   XK_SPACE = 0x20,
   XK_TAB = 0xff09,
   XK_RETURN = 0xff0d,
+  XK_MINUS = 0x2d,
+  XK_EQUAL = 0x3d,
   XK_LEFT = 0xff51,
-  XK_RIGHT = 0xff53
+  XK_UP = 0xff52,
+  XK_RIGHT = 0xff53,
+  XK_DOWN = 0xff54
 };
 
 typedef struct {
@@ -652,6 +656,46 @@ static int assert_english_mix(RimeApi* api, RimeSessionId sid) {
   /* v0.5.4: kinfx_names (Wikidata brands) and the Left Shift rescue. */
   ok = ok && commit_space(api, sid, "adsense", "AdSense ");
   ok = ok && commit_shift_tap(api, sid, "zdrav", "zdrav");
+  /* Proper-case SCOWL words, curated acronyms, and modern tokens commit cleanly. */
+  ok = ok && commit_space(api, sid, "english", "English ");
+  ok = ok && commit_space(api, sid, "december", "December ");
+  ok = ok && commit_space(api, sid, "nasa", "NASA ");
+  ok = ok && commit_space(api, sid, "asml", "ASML ");
+  ok = ok && commit_space(api, sid, "aws", "AWS ");
+  ok = ok && commit_space(api, sid, "mkdir", "mkdir ");
+  ok = ok && commit_space(api, sid, "prisma", "Prisma ");
+  ok = ok && commit_space(api, sid, "pytest", "pytest ");
+  ok = ok && commit_space(api, sid, "gpt4", "GPT4 ");
+  ok = ok && commit_space(api, sid, "mp3", "MP3 ");
+  ok = ok && commit_space(api, sid, "sha256", "sha256 ");
+  ok = ok && commit_space(api, sid, "e{minus}mail", "e-mail ");
+  ok = ok && commit_space(api, sid, "x{minus}ray", "x-ray ");
+  ok = ok && commit_space(api, sid, "hard{minus}coded", "hard-coded ");
+  ok = ok && commit_space(api, sid, "user_id", "user_id ");
+  ok = ok && commit_space(api, sid, "my_var", "my_var ");
+  ok = ok && commit_space(api, sid, "zz", "zz ");
+  ok = ok && commit_space(api, sid, "my{Shift+v}ar", "myVar ");
+  /* gg has more than one Quick page: Space pages, Left Shift commits English. */
+  {
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "gg");
+    Snap a, b;
+    char commit[64] = {0};
+    int paged = 0;
+    if (snap_menu(api, sid, &a) && a.num > 0 && !a.last) {
+      api->process_key(sid, XK_SPACE, 0);
+      int committed = take_commit(api, sid, commit, sizeof commit);
+      snap_menu(api, sid, &b);
+      paged = !committed && b.page_no == a.page_no + 1;
+      printf("gg-space page %d→%d commit='%s'%s\n", a.page_no, b.page_no,
+             commit, paged ? "" : " FAIL");
+    } else {
+      printf("gg-space menu missing FAIL\n");
+    }
+    ok = ok && paged;
+    ok = ok && commit_shift_tap(api, sid, "gg", "gg");
+  }
   printf("english-mix space/shift:%s\n", ok ? "PASS" : "FAIL");
   return ok;
 }
@@ -671,7 +715,7 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
   /* v0.5.1: punctuation and Space after a pick close the list and type
      (period was swallowed as Page_Down by key_binder). Collect every commit. */
   const struct { const char* keys; const char* want; } after[] = {
-    {"vd1.", "好。"}, {"hi7,", "我，"}, {"vd.", "好。"}, {"of.", "伙。"}, {"vd1 ", "好 "}, {"vd1/", "好/"}, {"vd'", "好'"}, {"vd1'", "好'"},
+    {"vd1.", "好。"}, {"hi7,", "我，"}, {"vd.", "好。"}, {"of.", "伙。"}, {"vd1/", "好/"}, {"vd'", "好'"}, {"vd1'", "好'"},
     {"/", "/"}, {NULL, NULL}};
   for (int i = 0; after[i].keys; ++i) {
     char got[256] = {0};
@@ -705,6 +749,91 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
     printf("assoc-after '%s' → '%s' (want '%s')%s\n", after[i].keys, got,
            after[i].want, good ? "" : " FAIL");
     ok = ok && good;
+  }
+  /* association/space: page — Space after a pick pages, it does not type a space. */
+  {
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    const int keys[] = {'v', 'd', '1'};
+    char got[128] = {0};
+    for (int k = 0; k < 3; ++k) {
+      api->process_key(sid, keys[k], 0);
+      char part[64];
+      if (take_commit(api, sid, part, sizeof part))
+        strncat(got, part, sizeof got - strlen(got) - 1);
+    }
+    RIME_STRUCT(RimeContext, before);
+    int page0 = -1, n0 = 0;
+    if (api->get_context(sid, &before)) {
+      page0 = before.menu.page_no;
+      n0 = before.menu.num_candidates;
+      api->free_context(&before);
+    }
+    api->process_key(sid, XK_SPACE, 0);
+    char extra[64] = {0};
+    int spaced = take_commit(api, sid, extra, sizeof extra);
+    RIME_STRUCT(RimeContext, afterp);
+    int page1 = -1, n1 = 0;
+    if (api->get_context(sid, &afterp)) {
+      page1 = afterp.menu.page_no;
+      n1 = afterp.menu.num_candidates;
+      api->free_context(&afterp);
+    }
+    int good = strcmp(got, "好") == 0 && !spaced && n0 > 0 && n1 > 0 && page1 == page0 + 1;
+    printf("assoc-space-page commit='%s' page %d→%d%s\n", got, page0, page1,
+           good ? "" : " FAIL");
+    ok = ok && good;
+    /* minus pages back, symmetric with equal. Must not commit '-'. */
+    api->process_key(sid, XK_MINUS, 0);
+    char dashed[32] = {0};
+    int ate = take_commit(api, sid, dashed, sizeof dashed);
+    RIME_STRUCT(RimeContext, back);
+    int pageb = -1;
+    if (api->get_context(sid, &back)) {
+      pageb = back.menu.page_no;
+      api->free_context(&back);
+    }
+    int back_ok = !ate && pageb == page0;
+    printf("assoc-minus-page page→%d commit='%s'%s\n", pageb, dashed,
+           back_ok ? "" : " FAIL");
+    ok = ok && back_ok;
+    /* Down to the 9th candidate, Return selects it (not a newline). */
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    got[0] = 0;
+    for (int k = 0; k < 3; ++k) {
+      api->process_key(sid, keys[k], 0);
+      char part[64];
+      if (take_commit(api, sid, part, sizeof part))
+        strncat(got, part, sizeof got - strlen(got) - 1);
+    }
+    for (int d = 0; d < 8; ++d) api->process_key(sid, XK_DOWN, 0);
+    RIME_STRUCT(RimeContext, ninth);
+    char ninth_text[64] = {0};
+    int hl = -1;
+    if (api->get_context(sid, &ninth)) {
+      hl = ninth.menu.highlighted_candidate_index;
+      if (ninth.menu.num_candidates > hl && hl >= 0 &&
+          ninth.menu.candidates[hl].text)
+        snprintf(ninth_text, sizeof ninth_text, "%s", ninth.menu.candidates[hl].text);
+      api->free_context(&ninth);
+    }
+    api->process_key(sid, XK_RETURN, 0);
+    char picked[64] = {0};
+    int did = take_commit(api, sid, picked, sizeof picked);
+    if (did) strncat(got, picked, sizeof got - strlen(got) - 1);
+    char want9[96];
+    snprintf(want9, sizeof want9, "好%s", ninth_text);
+    RIME_STRUCT(RimeContext, closed);
+    int still = 0;
+    if (api->get_context(sid, &closed)) {
+      still = closed.menu.num_candidates;
+      api->free_context(&closed);
+    }
+    int ninth_ok = hl == 8 && ninth_text[0] && strcmp(got, want9) == 0 && still == 0;
+    printf("assoc-9th hl=%d text='%s' commit='%s'%s\n", hl, ninth_text, got,
+           ninth_ok ? "" : " FAIL");
+    ok = ok && ninth_ok;
   }
   /* v0.5.8: Shift+9 after a pick types （ and closes the list, whatever keysym
      the front end sends: parenleft (Weasel/Squirrel/fcitx5), 9 or KP_9.
@@ -966,7 +1095,8 @@ static int assert_win_table(RimeApi* api, RimeSessionId sid) {
 int main(int argc, char** argv) {
   const char* user_dir =
       argc > 1 ? argv[1] : "/tmp/kinfx-ime-smoke-user";
-  const char* shared = "/usr/share/rime-data";
+  const char* shared = getenv("RIME_SHARED_DATA");
+  if (!shared || !*shared) shared = "/usr/share/rime-data";
 
   RimeApi* api = rime_get_api();
   if (!api) {

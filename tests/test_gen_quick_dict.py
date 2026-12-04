@@ -75,7 +75,20 @@ class GeneratedDictTest(unittest.TestCase):
         self.assertEqual("".join(_page(self.rows, "of")[:9]), "伙你係偽氮焦無絛僚")
         self.assertEqual("".join(_page(self.rows, "h")), "竹丿")
 
-    def test_hk_glyphs_present(self) -> None:
+    def test_variant_and_hkscs_appended_after_windows(self) -> None:
+        have = {(ch, c) for ch, c, _w in self.rows}
+        for ch, code in gen.VARIANT_CODES:
+            self.assertIn((ch, code), have)
+            want = self.ms.get(code, [])
+            got = _page(self.rows, code)
+            self.assertEqual(got[: len(want)], want, code)
+            self.assertIn(ch, got[len(want):])
+        for ch, code, _w in gen.HKSCS_CODES:
+            self.assertIn((ch, code), have)
+        zx = _page(self.rows, "zx")
+        self.assertEqual(zx[:3], list("‵︱︾"))
+        self.assertGreater(len(zx), 9)
+        self.assertIn("，", zx[3:])
         have = {(ch, c) for ch, c, _w in self.rows}
         for ch, code in [("㗎", "rd"), ("嘅", "ru"), ("𠻹", "rp"), ("𨋢", "jt"), ("嘢", "rn"), ("咗", "rm")]:
             self.assertIn((ch, code), have)
