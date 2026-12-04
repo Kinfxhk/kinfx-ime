@@ -200,7 +200,7 @@ python3 scripts/export_quick_cin.py
 | 關掉英文 | `"english/enable": false` |
 | 空白只上屏 5 個字母以上的英文 | `"english/space": long` |
 | 關掉聯想詞 | `"association/enable": false` |
-| 選字後空白翻聯想頁（Windows 做法） | `"association/space": page` |
+| 選字後空白打空格（唔翻聯想頁） | `"association/space": type` |
 | 「.」翻頁，不上屏 | `"win_quick/period_pages": true` |
 | 選字後 Shift+9 選第 9 個聯想詞 | `"association/paren_pick": true` |
 | 空白選字，不翻頁 | `"win_quick/space_pages": false` |

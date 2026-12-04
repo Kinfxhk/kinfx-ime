@@ -138,6 +138,105 @@ def build_rows(
     return rows, stats
 
 
+# Cangjie 3/5 alternate Quick codes. Appended after each code's Windows rows
+# at weight 0 so phrase encoding keeps the primary code and page 1 never moves.
+VARIANT_CODES: list[tuple[str, str]] = [
+    ("青", "qm"),
+    ("清", "em"),
+    ("情", "pm"),
+    ("請", "ym"),
+    ("精", "fm"),
+    ("戶", "is"),
+    ("所", "il"),
+    ("既", "hu"),
+    ("即", "hl"),
+    ("高", "yb"),
+    ("搞", "qr"),
+    ("稿", "hr"),
+    ("並", "tt"),
+    ("姊", "vl"),
+    ("奔", "jt"),
+    ("夠", "pn"),
+    ("瓦", "mn"),
+    ("解", "nh"),
+    ("過", "yb"),
+    ("齊", "yl"),
+    ("齒", "yu"),
+    ("肉", "ob"),
+    ("為", "bf"),
+    ("爲", "if"),
+]
+
+# HKSCS Cantonese glyphs missing from the Windows capture. Quick code is
+# Cangjie 5 first+last (Jackchows/Cangjie5). Weight 1 on the primary code,
+# 0 on a second reading so phrase encoding picks one code.
+HKSCS_CODES: list[tuple[str, str, int]] = [
+    ("𠹌", "rp", 1),
+    ("𥍉", "bj", 1),
+    ("𢵄", "qa", 1),
+    ("𤆬", "hf", 1),
+    ("𥚃", "ig", 1),
+    ("𥚃", "mg", 0),
+    ("𨑨", "ya", 1),
+    ("𨑨", "xa", 0),
+    ("𩟔", "of", 1),
+    ("𩠈", "np", 1),
+    ("𠻗", "rb", 1),
+    ("𢺋", "tq", 1),
+    ("𤜯", "ke", 1),
+    ("𥌎", "bb", 1),
+    ("𥌎", "xb", 0),
+    ("𥠥", "hd", 1),
+    ("𥯤", "hq", 1),
+]
+
+# Extra punctuation on zx, after the Windows trio (‵︱︾). Weight 0.
+ZX_PUNCT = "，。、；：？！…—～（）「」『』【】《》·○●□■→←↑↓×÷＋－＝°℃©®※〇"
+
+
+def overlay_rows() -> list[tuple[str, str, int]]:
+    rows = [(ch, code, 0) for ch, code in VARIANT_CODES]
+    rows.extend(HKSCS_CODES)
+    rows.extend((ch, "zx", 0) for ch in ZX_PUNCT)
+    return rows
+
+
+def append_overlays(
+    rows: list[tuple[str, str, int]],
+    extras: list[tuple[str, str, int]] | None = None,
+) -> list[tuple[str, str, int]]:
+    """Insert overlay rows after the last existing row of the same code.
+
+    A code Windows does not list is appended. Existing (char, code) pairs are
+    left where they are, so a measured Windows prefix cannot move.
+    """
+    extras = overlay_rows() if extras is None else extras
+    seen = {(ch, code) for ch, code, _w in rows}
+    extra_by_code: dict[str, list[tuple[str, str, int]]] = {}
+    for ch, code, w in extras:
+        if (ch, code) in seen:
+            continue
+        seen.add((ch, code))
+        extra_by_code.setdefault(code, []).append((ch, code, w))
+    if not extra_by_code:
+        return rows
+    last = {}
+    for i, (_ch, code, _w) in enumerate(rows):
+        last[code] = i
+    out: list[tuple[str, str, int]] = []
+    emitted: set[str] = set()
+    for i, row in enumerate(rows):
+        out.append(row)
+        code = row[1]
+        if last.get(code) == i and code in extra_by_code:
+            out.extend(extra_by_code[code])
+            emitted.add(code)
+    for code, tail in extra_by_code.items():
+        if code not in emitted:
+            out.extend(tail)
+    return out
+
+
 def assert_ms_order(rows: list[tuple[str, str, int]], ms: dict[str, list[str]]) -> None:
     grouped: dict[str, list[str]] = {}
     for ch, code, _w in rows:
@@ -240,6 +339,9 @@ def main() -> None:
         else:
             print(f"skip missing {src}")
     rows, stats = build_rows(ms, cangjie, essay, canto)
+    before = len(rows)
+    rows = append_overlays(rows)
+    stats["overlay"] = len(rows) - before
     assert_ms_order(rows, ms)
     with args.out.open("w", encoding="utf-8", newline="\n") as f:
         f.write(HEADER.format(version=VERSION))
@@ -247,7 +349,8 @@ def main() -> None:
             f.write(f"{ch}\t{code}\t{w}\n")
     print(
         f"wrote {args.out}: {len(rows)} rows "
-        f"(windows {stats['ms']}, hk extras {stats['extra']}, codes {len({r[1] for r in rows})})"
+        f"(windows {stats['ms']}, hk extras {stats['extra']}, "
+        f"overlays {stats.get('overlay', 0)}, codes {len({r[1] for r in rows})})"
     )
 
 
