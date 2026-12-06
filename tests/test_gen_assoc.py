@@ -57,6 +57,39 @@ class MsCharsTest(unittest.TestCase):
             # single-letter codes are skipped (capture is 2-letter only)
             self.assertNotIn("vd", chars)
 
+    def test_load_quick_chars_includes_single_letter_and_hkscs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            qd = Path(tmp) / "quick.dict.yaml"
+            qd.write_text("火\tf\t100\n佢\tos\t100\n喺\tro\t100\n", encoding="utf-8")
+            chars = gen.load_quick_chars(qd)
+            self.assertEqual(chars, {"火", "佢", "喺"})
+
+    def test_merge_sources_combines_corpora_and_extras(self) -> None:
+        allowed = {"標", "準", "籤", "佢", "哋", "火", "鍋"}
+        merged = gen.merge_sources(
+            allowed_chars=allowed,
+            essay_cantonese={"標準": 3000, "標籤": 355},
+            essay_rime={"標準": 58000, "標籤": 16000, "火鍋": 4500},
+            jyutping_words={"佢哋"},
+            extras={"佢哋": 50000},
+        )
+        self.assertEqual([w for w, _ in merged["標"]], ["標準", "標籤"])
+        self.assertEqual(merged["火"], [("火鍋", 2250)])
+        self.assertEqual(merged["佢"], [("佢哋", 50000)])
+
+
+class GeneratedAssocDictTest(unittest.TestCase):
+    def test_biao_has_qian_on_first_page_and_radicals_and_cantonese_covered(self) -> None:
+        assoc_path = ROOT / "lexicon/hk/kinfx_assoc.dict.yaml"
+        by_code: dict[str, list[str]] = {}
+        for line in assoc_path.read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if len(parts) == 3 and parts[2].isdigit():
+                by_code.setdefault(parts[1], []).append(parts[0])
+        self.assertIn("籤", by_code.get(gen.encode_char("標"), [])[:9])
+        for ch in ("火", "十", "女", "佢", "喺"):
+            self.assertGreater(len(by_code.get(gen.encode_char(ch), [])), 0, f"missing assoc for {ch}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1068,6 +1068,39 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
     printf("assoc-minus-page page→%d commit='%s'%s\n", pageb, dashed,
            back_ok ? "" : " FAIL");
     ok = ok && back_ok;
+    /* Cyclic paging: minus on page 0 wraps to last page; Space on last page wraps to page 0. */
+    api->process_key(sid, XK_MINUS, 0);
+    RIME_STRUCT(RimeContext, wrap_back);
+    int last_p = -1, is_last = 0;
+    if (api->get_context(sid, &wrap_back)) {
+      last_p = wrap_back.menu.page_no;
+      is_last = wrap_back.menu.is_last_page ? 1 : 0;
+      api->free_context(&wrap_back);
+    }
+    api->process_key(sid, XK_SPACE, 0);
+    RIME_STRUCT(RimeContext, wrap_fwd);
+    int fwd_p = -1;
+    if (api->get_context(sid, &wrap_fwd)) {
+      fwd_p = wrap_fwd.menu.page_no;
+      api->free_context(&wrap_fwd);
+    }
+    int cycle_ok = last_p > 0 && is_last == 1 && fwd_p == 0;
+    printf("assoc-cycle-page 0→%d(last=%d)→%d%s\n", last_p, is_last, fwd_p,
+           cycle_ok ? "" : " FAIL");
+    ok = ok && cycle_ok;
+    /* df9 (標) → Shift+2 (籤) produces 標籤. */
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    char biao[64] = {0};
+    if (api->simulate_key_sequence(sid, "df9{Shift+at}")) {
+      char part[64];
+      while (take_commit(api, sid, part, sizeof part))
+        strncat(biao, part, sizeof biao - strlen(biao) - 1);
+    }
+    int biao_ok = strcmp(biao, "標籤") == 0;
+    printf("assoc-biaoqian 'df9{Shift+at}' → '%s' (want '標籤')%s\n", biao,
+           biao_ok ? "" : " FAIL");
+    ok = ok && biao_ok;
     /* Down to the 9th candidate, Return selects it (not a newline). */
     api->clear_composition(sid);
     drain_commit(api, sid);
