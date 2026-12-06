@@ -1,0 +1,107 @@
+# Curated HK Cantonese / Traditional Chinese / daily / tech / trading association words.
+# Format: <word>\t<weight>  (2-4 CJK chars; first char is the lookup key, rest is suffix)
+# Merged with essay-cantonese + rime-essay + jyut6ping3.words by scripts/gen_assoc.py.
+# Weights take max(corpus_weight, extra_weight) so curated entries are never dropped.
+
+# Cantonese high-frequency (jyut6ping3.words lacks frequency weights)
+佢哋	50000
+佢地	40000
+佢話	30000
+佢講	25000
+佢係	25000
+佢嘅	25000
+佢個	20000
+佢想	15000
+佢有	15000
+佢會	15000
+佢都	15000
+佢就	15000
+佢仲	12000
+喺度	50000
+喺邊	30000
+喺呢	25000
+喺嗰	20000
+喺屋	15000
+喺香港	15000
+喺公司	12000
+喺網上	12000
+喺手機	10000
+喎你	5000
+啲嘢	30000
+啲人	25000
+啲錢	15000
+咁樣	40000
+咁多	35000
+咁好	25000
+咁快	20000
+咁貴	15000
+咁平	15000
+咁大	15000
+咁細	12000
+搵到	30000
+搵唔	25000
+搵人	20000
+搵工	15000
+搵錢	15000
+諗法	30000
+諗住	25000
+諗起	20000
+諗到	20000
+諗下	18000
+咩事	25000
+咩嘢	25000
+咩都	18000
+咩名	15000
+咩時間	12000
+
+# Everyday HK & Taiwan Traditional Chinese / tech / productivity
+標籤	20000
+書籤	12000
+抽籤	8000
+牙籤	6000
+竹籤	5000
+開啟	20000
+關閉	18000
+速成	15000
+倉頡	12000
+電郵	12000
+網址	12000
+網頁	15000
+截圖	15000
+選單	12000
+彈窗	8000
+外掛	8000
+除錯	8000
+剪片	10000
+配音	10000
+直播	12000
+港鐵	15000
+蛋撻	10000
+燒味	10000
+火鍋	12000
+打邊爐	8000
+茶餐廳	10000
+菠蘿包	8000
+檸檬茶	8000
+
+# Trading & finance
+止蝕	15000
+止賺	15000
+止盈	12000
+止損	12000
+開倉	12000
+平倉	12000
+持倉	12000
+爆倉	10000
+長倉	10000
+短倉	10000
+入金	12000
+出金	12000
+點差	10000
+槓桿	12000
+買入	15000
+賣出	15000
+通脹	12000
+通縮	8000
+減息	12000
+加息	12000
