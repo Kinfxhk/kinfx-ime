@@ -305,6 +305,35 @@ static int run_argv(char* const argv[]) {
   return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 }
 
+static void type_chars_collect(RimeApi* api, RimeSessionId sid, const char* keys,
+                               char* got, size_t n) {
+  got[0] = 0;
+  api->clear_composition(sid);
+  drain_commit(api, sid);
+  for (const char* k = keys; *k; ++k) {
+    Bool eaten = api->process_key(sid, (unsigned char)*k, 0);
+    char part[128];
+    if (take_commit(api, sid, part, sizeof part))
+      strncat(got, part, n - strlen(got) - 1);
+    if (!eaten) {
+      char ch[2] = {*k, 0};
+      strncat(got, ch, n - strlen(got) - 1);
+    }
+  }
+}
+
+static int assert_chars_output(RimeApi* api, RimeSessionId sid,
+                               const char* label, const char* keys,
+                               const char* want) {
+  char got[256];
+  type_chars_collect(api, sid, keys, got, sizeof got);
+  int good = strcmp(got, want) == 0;
+  printf("%s '%s' → '%s' (want '%s')%s\n", label, keys, got, want,
+         good ? "" : " FAIL");
+  api->clear_composition(sid);
+  drain_commit(api, sid);
+  return good;
+}
 /* vd1, then Shift+kc. Concatenates every commit (好 + the parenthesis). */
 static void type_vd_shift(RimeApi* api, RimeSessionId sid, int kc, char* got,
                           size_t n) {
@@ -562,6 +591,31 @@ static int commit_at_rank(RimeApi* api, RimeSessionId sid, const char* seq,
   printf("mix-commit '%s' → '%s' want '%s'\n", keys, committed ? commit : "",
          expect);
   int ok = committed && strcmp(commit, expect) == 0 && strcmp(commit, seq) != 0;
+  /* P1-8: ascii_mode closes assoc; Escape resets assoc_navigated. */
+  {
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1");
+    drain_commit(api, sid);
+    api->set_option(sid, "ascii_mode", True);
+    Snap s;
+    int closed_ok = snap_menu(api, sid, &s) && !s.composing && s.num == 0;
+    api->set_option(sid, "ascii_mode", False);
+    printf("assoc-ascii-close composing=%d num=%d%s\n", s.composing, s.num,
+           closed_ok ? "" : " FAIL");
+    ok = ok && closed_ok;
+
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1{Down}{Escape}");
+    drain_commit(api, sid);
+    char got[128] = {0};
+    api->simulate_key_sequence(sid, "vd1{Return}");
+    take_commit(api, sid, got, sizeof got);
+    int nav_ok = strcmp(got, "\xe5\xa5\xbd") == 0;
+    printf("assoc-nav-reset commit='%s'%s\n", got, nav_ok ? "" : " FAIL");
+    ok = ok && nav_ok;
+  }
   api->clear_composition(sid);
   drain_commit(api, sid);
   return ok;
@@ -579,6 +633,31 @@ static int commit_space(RimeApi* api, RimeSessionId sid, const char* seq,
   int committed = take_commit(api, sid, commit, sizeof commit);
   printf("space '%s ' → '%s' want '%s'\n", seq, committed ? commit : "", expect);
   int ok = committed && strcmp(commit, expect) == 0;
+  /* P1-8: ascii_mode closes assoc; Escape resets assoc_navigated. */
+  {
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1");
+    drain_commit(api, sid);
+    api->set_option(sid, "ascii_mode", True);
+    Snap s;
+    int closed_ok = snap_menu(api, sid, &s) && !s.composing && s.num == 0;
+    api->set_option(sid, "ascii_mode", False);
+    printf("assoc-ascii-close composing=%d num=%d%s\n", s.composing, s.num,
+           closed_ok ? "" : " FAIL");
+    ok = ok && closed_ok;
+
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1{Down}{Escape}");
+    drain_commit(api, sid);
+    char got[128] = {0};
+    api->simulate_key_sequence(sid, "vd1{Return}");
+    take_commit(api, sid, got, sizeof got);
+    int nav_ok = strcmp(got, "\xe5\xa5\xbd") == 0;
+    printf("assoc-nav-reset commit='%s'%s\n", got, nav_ok ? "" : " FAIL");
+    ok = ok && nav_ok;
+  }
   api->clear_composition(sid);
   drain_commit(api, sid);
   return ok;
@@ -596,6 +675,31 @@ static int commit_shift_tap(RimeApi* api, RimeSessionId sid, const char* seq,
   int committed = take_commit(api, sid, commit, sizeof commit);
   printf("shift-tap '%s' → '%s' want '%s'\n", seq, committed ? commit : "", expect);
   int ok = committed && strcmp(commit, expect) == 0;
+  /* P1-8: ascii_mode closes assoc; Escape resets assoc_navigated. */
+  {
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1");
+    drain_commit(api, sid);
+    api->set_option(sid, "ascii_mode", True);
+    Snap s;
+    int closed_ok = snap_menu(api, sid, &s) && !s.composing && s.num == 0;
+    api->set_option(sid, "ascii_mode", False);
+    printf("assoc-ascii-close composing=%d num=%d%s\n", s.composing, s.num,
+           closed_ok ? "" : " FAIL");
+    ok = ok && closed_ok;
+
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1{Down}{Escape}");
+    drain_commit(api, sid);
+    char got[128] = {0};
+    api->simulate_key_sequence(sid, "vd1{Return}");
+    take_commit(api, sid, got, sizeof got);
+    int nav_ok = strcmp(got, "\xe5\xa5\xbd") == 0;
+    printf("assoc-nav-reset commit='%s'%s\n", got, nav_ok ? "" : " FAIL");
+    ok = ok && nav_ok;
+  }
   api->clear_composition(sid);
   drain_commit(api, sid);
   return ok;
@@ -704,6 +808,139 @@ static int assert_english_mix(RimeApi* api, RimeSessionId sid) {
   ok = ok && commit_space(api, sid, "my_var", "my_var ");
   ok = ok && commit_space(api, sid, "zz", "zz ");
   ok = ok && commit_space(api, sid, "my{Shift+v}ar", "myVar ");
+  ok = ok && commit_space(api, sid, "my{Shift+v}ar_1", "myVar_1 ");
+  /* P0-1: digit tail buffers unit prefixes only; non-units replay via Sucheng. */
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "2b1", "2\xe6\x9c\x88"); /* 2月 */
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "10rx1", "10\xe5\x95\x97"); /* 10啗 */
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "$48vd1", "$48\xe5\xa5\xbd"); /* $48好 */
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "10rp1", "10\xe5\x8f\xb1"); /* 10叱 */
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "60c1", "60\xe9\x87\x91"); /* 60金 */
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "60cm ", "60cm ");
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "100kg ", "100kg ");
+  ok = ok && assert_chars_output(api, sid, "digit-tail", "2x6 ", "2x6 ");
+  /* P0-2: held-dot maps 。→. only in ASCII-punct mode; bindings stay un-eaten. */
+  ok = ok && assert_chars_output(api, sid, "dot-zh", "hello. ", "hello\xe3\x80\x82 ");
+  ok = ok && assert_chars_output(api, sid, "dot-zh", "hello.vd1", "hello\xe3\x80\x82\xe5\xa5\xbd");
+  api->set_option(sid, "ascii_punct", True);
+  ok = ok && assert_chars_output(api, sid, "dot-ascii", "hello. ", "hello. ");
+  api->set_option(sid, "ascii_punct", False);
+  {
+    /* '=' with menu open must not commit 'hello='. */
+    char cbuf[128] = {0};
+    Snap s;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "hello");
+    api->process_key(sid, XK_EQUAL, 0);
+    int committed = take_commit(api, sid, cbuf, sizeof cbuf);
+    int good = !committed && snap_menu(api, sid, &s) && s.composing;
+    printf("eng-equal-menu committed='%s' composing=%d%s\n", cbuf, s.composing,
+           good ? "" : " FAIL");
+    ok = ok && good;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+  }
+  ok = ok && assert_chars_output(api, sid, "eng-bslash", "hello\\", "hello\xe3\x80\x81");
+  ok = ok && assert_chars_output(api, sid, "cap-bslash", "API\\", "API\xe3\x80\x81");
+  ok = ok && assert_chars_output(api, sid, "idle-bslash", "API \\", "API \xe3\x80\x81");
+  {
+    const char* seqs[] = {"hello`", "API`", "API `", NULL};
+    for (int i = 0; seqs[i]; ++i) {
+      char got[256] = {0};
+      type_chars_collect(api, sid, seqs[i], got, sizeof got);
+      Snap s;
+      int has_ctx = snap_menu(api, sid, &s);
+      const char* want_pre = "`";
+      int want_len = (int)strlen(seqs[i]) - 1;
+      int good = has_ctx && s.composing && strstr(s.preedit, want_pre) != NULL &&
+                 strncmp(got, seqs[i], want_len) == 0 && got[want_len] == 0;
+      printf("backtick '%s' commit='%s' preedit='%s'%s\n", seqs[i], got,
+             s.preedit, good ? "" : " FAIL");
+      ok = ok && good;
+      api->clear_composition(sid);
+      drain_commit(api, sid);
+    }
+  }
+  /* P1-4 & P1-5: held-dot Escape / Shift_L and camel_raw BLUR must not leak. */
+  {
+    char got[256] = {0};
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "openai.c{Escape}");
+    int leaked = take_commit(api, sid, got, sizeof got);
+    api->simulate_key_sequence(sid, "vd1");
+    take_commit(api, sid, got, sizeof got);
+    int good = !leaked && strcmp(got, "\xe5\xa5\xbd") == 0;
+    printf("dot-esc leaked=%d next='%s'%s\n", leaked, got, good ? "" : " FAIL");
+    ok = ok && good;
+
+    got[0] = 0;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "openai.c{Shift_L}{Release+Shift_L}");
+    take_commit(api, sid, got, sizeof got);
+    char nextc[64] = {0};
+    api->simulate_key_sequence(sid, "vd1");
+    take_commit(api, sid, nextc, sizeof nextc);
+    good = strcmp(got, "openai.c") == 0 && strcmp(nextc, "\xe5\xa5\xbd") == 0;
+    printf("dot-shift got='%s' next='%s'%s\n", got, nextc, good ? "" : " FAIL");
+    ok = ok && good;
+
+    got[0] = 0;
+    nextc[0] = 0;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "my{Shift+v}");
+    api->process_key(sid, 0xffe0 /* BLUR */, 0);
+    take_commit(api, sid, got, sizeof got);
+    api->simulate_key_sequence(sid, "vd1");
+    take_commit(api, sid, nextc, sizeof nextc);
+    good = strcmp(got, "myV") == 0 && strcmp(nextc, "\xe5\xa5\xbd") == 0;
+    printf("camel-blur got='%s' next='%s'%s\n", got, nextc, good ? "" : " FAIL");
+    ok = ok && good;
+  }
+  /* P1-6: full_shape + ascii_punct bypasses ShapeFormatter for ASCII punct. */
+  {
+    api->set_option(sid, "full_shape", True);
+    api->set_option(sid, "ascii_punct", True);
+    ok = ok && assert_chars_output(api, sid, "wide-ascii-punct", "vd,", "\xe5\xa5\xbd,");
+    api->set_option(sid, "full_shape", False);
+    api->set_option(sid, "ascii_punct", False);
+  }
+  /* P1-7: KP_Enter and KP_0..KP_9 behave like Return and 0..9. */
+  {
+    char got[128] = {0};
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "hello{KP_Enter}");
+    take_commit(api, sid, got, sizeof got);
+    int g1 = strcmp(got, "hello") == 0;
+    printf("kp-enter '%s'%s\n", got, g1 ? "" : " FAIL");
+
+    got[0] = 0;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "gpt{KP_4} ");
+    take_commit(api, sid, got, sizeof got);
+    int g2 = strcmp(got, "GPT4 ") == 0;
+    printf("kp-digit-hold '%s'%s\n", got, g2 ? "" : " FAIL");
+
+    got[0] = 0;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    const int kseq[] = {'2', 'x', 0xffb6, ' '};
+    for (int i = 0; i < 4; ++i) {
+      api->process_key(sid, kseq[i], 0);
+      char part[64];
+      if (take_commit(api, sid, part, sizeof part))
+        strncat(got, part, sizeof got - strlen(got) - 1);
+    }
+    int g3 = strcmp(got, "2x6 ") == 0;
+    printf("kp-digit-tail '%s'%s\n", got, g3 ? "" : " FAIL");
+    ok = ok && g1 && g2 && g3;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+  }
   /* gg has more than one Quick page: Space pages, Left Shift commits English. */
   {
     api->clear_composition(sid);
@@ -930,6 +1167,31 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
     printf("assoc-outside-clear rearm=%d after=%d%s\n", cands[0], cands[1], good ? "" : " FAIL");
     ok = ok && good;
   }
+  /* P1-8: ascii_mode closes assoc; Escape resets assoc_navigated. */
+  {
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1");
+    drain_commit(api, sid);
+    api->set_option(sid, "ascii_mode", True);
+    Snap s;
+    int closed_ok = snap_menu(api, sid, &s) && !s.composing && s.num == 0;
+    api->set_option(sid, "ascii_mode", False);
+    printf("assoc-ascii-close composing=%d num=%d%s\n", s.composing, s.num,
+           closed_ok ? "" : " FAIL");
+    ok = ok && closed_ok;
+
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1{Down}{Escape}");
+    drain_commit(api, sid);
+    char got[128] = {0};
+    api->simulate_key_sequence(sid, "vd1{Return}");
+    take_commit(api, sid, got, sizeof got);
+    int nav_ok = strcmp(got, "\xe5\xa5\xbd") == 0;
+    printf("assoc-nav-reset commit='%s'%s\n", got, nav_ok ? "" : " FAIL");
+    ok = ok && nav_ok;
+  }
   api->clear_composition(sid);
   drain_commit(api, sid);
   return ok;
@@ -975,6 +1237,31 @@ static int assert_v059(RimeApi* api, RimeSessionId sid) {
     int good = strcmp(got, c[i].want) == 0;
     printf("v059 '%s' -> '%s' (want '%s')%s\n", c[i].keys, got, c[i].want, good ? "" : " FAIL");
     ok = ok && good;
+  }
+  /* P1-8: ascii_mode closes assoc; Escape resets assoc_navigated. */
+  {
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1");
+    drain_commit(api, sid);
+    api->set_option(sid, "ascii_mode", True);
+    Snap s;
+    int closed_ok = snap_menu(api, sid, &s) && !s.composing && s.num == 0;
+    api->set_option(sid, "ascii_mode", False);
+    printf("assoc-ascii-close composing=%d num=%d%s\n", s.composing, s.num,
+           closed_ok ? "" : " FAIL");
+    ok = ok && closed_ok;
+
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "vd1{Down}{Escape}");
+    drain_commit(api, sid);
+    char got[128] = {0};
+    api->simulate_key_sequence(sid, "vd1{Return}");
+    take_commit(api, sid, got, sizeof got);
+    int nav_ok = strcmp(got, "\xe5\xa5\xbd") == 0;
+    printf("assoc-nav-reset commit='%s'%s\n", got, nav_ok ? "" : " FAIL");
+    ok = ok && nav_ok;
   }
   api->clear_composition(sid);
   drain_commit(api, sid);
@@ -1248,6 +1535,12 @@ static int assert_wide_paren_overlay(RimeApi* api, const char* user_dir,
              good ? "" : " FAIL");
       ok = ok && good;
     }
+    api->set_option(sid, "full_shape", False);
+    api->set_option(sid, "ascii_punct", False);
+    ok = ok && assert_chars_output(api, sid, "overlay-dot-half", "hello. ", "hello. ");
+    api->set_option(sid, "full_shape", True);
+    ok = ok && assert_chars_output(api, sid, "overlay-dot-full", "hello. ", "hello\xe3\x80\x82 ");
+    api->set_option(sid, "full_shape", False);
   }
 out:
   if (sid) api->destroy_session(sid);
@@ -1329,6 +1622,15 @@ int main(int argc, char** argv) {
   int ok_tab = assert_tab_expand(api, sid);
   int ok_one = assert_single_page_space(api, sid);
   int ok_hist = assert_hot_history(api, sid);
+  {
+    char hist_path[4096];
+    char legacy_path[4096];
+    snprintf(hist_path, sizeof hist_path, "%s/kinfx_win_history_kinfx_quick.tsv", user_dir);
+    snprintf(legacy_path, sizeof legacy_path, "%s/kinfx_win_history.tsv", user_dir);
+    int h_ok = access(hist_path, F_OK) == 0 && access(legacy_path, F_OK) != 0;
+    printf("hist-file schema-keyed=%d%s\n", h_ok, h_ok ? "" : " FAIL");
+    ok_hist = ok_hist && h_ok;
+  }
   int ok_jyut = try_jyutping_tone(api, sid);
 
   api->destroy_session(sid);

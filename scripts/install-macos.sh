@@ -45,7 +45,7 @@ rm -f "$TARGET/lua/melt_eng.lua" "$TARGET/lua/lexicon_index.lua"
 # "schema_list/+" appends to the shipped list; an existing schema_list patch gets
 # one more item. A copy of the old file is kept as default.custom.yaml.bak-*.
 DC="$TARGET/default.custom.yaml"
-if [[ -f "$DC" ]] && grep -q 'schema: *kinfx_quick' "$DC"; then
+if [[ -f "$DC" ]] && grep -qE '^[[:space:]]*-[[:space:]]*schema:[[:space:]]*kinfx_quick[[:space:]]*$' "$DC"; then
   echo "  default.custom.yaml already lists kinfx_quick (kept)"
 elif [[ -f "$DC" ]]; then
   cp "$DC" "$DC.bak-$(date +%Y%m%d-%H%M%S)"
@@ -64,7 +64,7 @@ elif [[ -f "$DC" ]]; then
     - schema: kinfx_quick
 '; } > "$DC.tmp"
   fi
-  grep -q 'schema: *kinfx_quick' "$DC.tmp" || { echo "ERROR: could not add kinfx_quick to $DC" >&2; rm -f "$DC.tmp"; exit 1; }
+  grep -qE '^[[:space:]]*-[[:space:]]*schema:[[:space:]]*kinfx_quick[[:space:]]*$' "$DC.tmp" || { echo "ERROR: could not add kinfx_quick to $DC" >&2; rm -f "$DC.tmp"; exit 1; }
   mv "$DC.tmp" "$DC"
   echo "  added kinfx_quick to default.custom.yaml (backup kept)"
 else
