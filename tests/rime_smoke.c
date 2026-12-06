@@ -1143,7 +1143,7 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
      the front end sends: parenleft (Weasel/Squirrel/fcitx5), 9 or KP_9.
      Shift+1 / Shift+8 still pick slots 1 and 8. */
   const struct { int kc; const char* want; } s9[] = {
-    {0x39, "好（"}, {0x28, "好（"}, {0xffb9, "好（"}, {0x31, "好似"}, {0x38, "好過"}, {0, NULL}};
+    {0x39, "好（"}, {0x28, "好（"}, {0xffb9, "好（"}, {0x31, "好似"}, {0x38, "好了"}, {0, NULL}};
   for (int i = 0; s9[i].want; ++i) {
     char got[256] = {0};
     api->clear_composition(sid);
