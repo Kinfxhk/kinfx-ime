@@ -28,40 +28,68 @@ for f in essay.txt essay-cantonese.txt key_bindings.yaml punctuation.yaml symbol
   fi
 done
 
-if [[ -f "$SYS/default.yaml" ]]; then
-  cp -a "$SYS/default.yaml" "$TARGET/default.yaml"
-else
-  echo "ERROR: $SYS/default.yaml missing" >&2
-  exit 1
-fi
-
-python3 - << PY
+DC="$TARGET/default.custom.yaml" python3 - << 'PY'
+from datetime import datetime
 from pathlib import Path
+import os
 import re
-p = Path("$TARGET/default.yaml")
-text = p.read_text(encoding="utf-8")
-new_list = """schema_list:
-  - schema: kinfx_quick
-  - schema: kinfx_jyutping
-"""
-text2, n = re.subn(
-    r"schema_list:\n(?:  - schema:.*\n)+",
-    new_list,
-    text,
-    count=1,
-)
-if n == 0:
-    text2 = new_list + "\n" + text
-text3, n_page = re.subn(
-    r"(?m)^menu:\n  page_size:.*\n",
-    "menu:\n  page_size: 9\n",
-    text2,
-    count=1,
-)
-if n_page == 0:
-    text3 = text2.rstrip() + "\n\nmenu:\n  page_size: 9\n"
-p.write_text(text3, encoding="utf-8")
-print("  patched default.yaml schema_list + menu/page_size: 9")
+import shutil
+import sys
+
+dc = Path(os.environ["DC"])
+schemas = ["kinfx_quick", "kinfx_jyutping"]
+
+if not dc.exists():
+    lines = ["# KINFX: add schemas to the Rime list\n", "patch:\n", '  "schema_list/+":\n']
+    lines.extend(f"    - schema: {s}\n" for s in schemas)
+    dc.write_text("".join(lines), encoding="utf-8")
+    print("  wrote default.custom.yaml (schema_list/+: kinfx_quick, kinfx_jyutping)")
+    sys.exit(0)
+
+text = dc.read_text(encoding="utf-8")
+missing = [
+    s for s in schemas
+    if not re.search(rf"^[ \t]*-[ \t]*schema:[ \t]*{re.escape(s)}[ \t]*(?:#.*)?$", text, re.M)
+]
+if not missing:
+    print("  default.custom.yaml already lists kinfx_quick, kinfx_jyutping (kept)")
+    sys.exit(0)
+
+stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+shutil.copy2(dc, f"{dc}.bak-{stamp}")
+
+list_re = re.compile(r'^([ \t]+)"?schema_list(?:/[+])?"?:[ \t]*(?:#.*)?$', re.M)
+inline_re = re.compile(r'^[ \t]+"?schema_list(?:/[+])?"?:', re.M)
+patch_re = re.compile(r'^patch:[ \t]*(?:#.*)?$', re.M)
+
+m_list = list_re.search(text)
+if m_list:
+    indent = m_list.group(1) + "  "
+    ins = "".join(f"{indent}- schema: {s}\n" for s in missing)
+    pos = m_list.end()
+    if pos < len(text) and text[pos:pos + 1] == "\n":
+        pos += 1
+        new_text = text[:pos] + ins + text[pos:]
+    else:
+        new_text = text[:pos] + "\n" + ins + text[pos:]
+elif inline_re.search(text):
+    print(f"ERROR: {dc} has an inline schema_list; add {', '.join(missing)} by hand", file=sys.stderr)
+    sys.exit(1)
+elif patch_re.search(text):
+    m_patch = patch_re.search(text)
+    ins = '  "schema_list/+":\n' + "".join(f"    - schema: {s}\n" for s in missing)
+    pos = m_patch.end()
+    if pos < len(text) and text[pos:pos + 1] == "\n":
+        pos += 1
+        new_text = text[:pos] + ins + text[pos:]
+    else:
+        new_text = text[:pos] + "\n" + ins + text[pos:]
+else:
+    prefix = text if (not text or text.endswith("\n")) else text + "\n"
+    new_text = prefix + 'patch:\n  "schema_list/+":\n' + "".join(f"    - schema: {s}\n" for s in missing)
+
+dc.write_text(new_text, encoding="utf-8")
+print(f"  added {', '.join(missing)} to default.custom.yaml (backup kept)")
 PY
 
 cp -a "$ROOT/schemas/kinfx-quick/kinfx_quick.schema.yaml" "$TARGET/"
@@ -110,10 +138,12 @@ fi
 # Squirrel/Weasel read schema style/horizontal: false instead.
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5/conf"
 mkdir -p "$CONF_DIR"
-python3 - << PY
+CONF_DIR="$CONF_DIR" python3 - << 'PY'
 from pathlib import Path
+import os
 import re
-p = Path("$CONF_DIR") / "classicui.conf"
+
+p = Path(os.environ["CONF_DIR"]) / "classicui.conf"
 text = p.read_text(encoding="utf-8") if p.exists() else ""
 key = "Vertical Candidate List"
 line = key + "=True"
@@ -121,13 +151,33 @@ note = (
     "# KINFX default: vertical candidates (Windows Quick).\n"
     "# Flex: set False for a horizontal list. See docs/CONFIG.md.\n"
 )
+
 if not text.strip():
-    text = note + line + "\n"
-elif re.search(rf"(?m)^{re.escape(key)}=.*$", text):
-    text = re.sub(rf"(?m)^{re.escape(key)}=.*$", line, text, count=1)
+    new_text = note + "[ClassicUI]\n" + line + "\n"
 else:
-    text = text.rstrip() + "\n" + line + "\n"
-p.write_text(text, encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+    hdr_re = re.compile(r"^[ \t]*\[ClassicUI\][ \t]*$")
+    sec_re = re.compile(r"^[ \t]*\[[^\]]+\][ \t]*$")
+    key_re = re.compile(rf"^[ \t]*{re.escape(key)}=.*$")
+    idx = next((i for i, ln in enumerate(lines) if hdr_re.match(ln.rstrip("\r\n"))), None)
+    if idx is not None:
+        end = next((j for j in range(idx + 1, len(lines)) if sec_re.match(lines[j].rstrip("\r\n"))), len(lines))
+        k_idx = next((j for j in range(idx + 1, end) if key_re.match(lines[j].rstrip("\r\n"))), None)
+        if k_idx is not None:
+            lines[k_idx] = line + "\n"
+        else:
+            ins = end
+            while ins > idx + 1 and lines[ins - 1].strip() == "":
+                ins -= 1
+            if ins > 0 and not lines[ins - 1].endswith("\n"):
+                lines[ins - 1] += "\n"
+            lines.insert(ins, line + "\n")
+        new_text = "".join(lines)
+    else:
+        sep = "" if text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
+        new_text = text + sep + "[ClassicUI]\n" + line + "\n"
+
+p.write_text(new_text, encoding="utf-8")
 print(f"  classicui: {key}=True ({p})")
 PY
 
