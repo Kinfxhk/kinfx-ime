@@ -825,21 +825,24 @@ static int assert_english_mix(RimeApi* api, RimeSessionId sid) {
   ok = ok && assert_chars_output(api, sid, "dot-ascii", "hello. ", "hello. ");
   api->set_option(sid, "ascii_punct", False);
   {
-    /* '=' with menu open must not commit 'hello='. */
+    /* '=' on a multi-page menu pages without committing; on a 1-page English word it commits '='. */
     char cbuf[128] = {0};
-    Snap s;
+    Snap s0, s1;
     api->clear_composition(sid);
     drain_commit(api, sid);
-    api->simulate_key_sequence(sid, "hello");
+    api->simulate_key_sequence(sid, "of");
+    snap_menu(api, sid, &s0);
     api->process_key(sid, XK_EQUAL, 0);
     int committed = take_commit(api, sid, cbuf, sizeof cbuf);
-    int good = !committed && snap_menu(api, sid, &s) && s.composing;
-    printf("eng-equal-menu committed='%s' composing=%d%s\n", cbuf, s.composing,
-           good ? "" : " FAIL");
+    int good = !committed && snap_menu(api, sid, &s1) && s1.composing &&
+               s1.page_no == s0.page_no + 1;
+    printf("eng-equal-menu committed='%s' page=%d->%d composing=%d%s\n", cbuf,
+           s0.page_no, s1.page_no, s1.composing, good ? "" : " FAIL");
     ok = ok && good;
     api->clear_composition(sid);
     drain_commit(api, sid);
   }
+  ok = ok && assert_chars_output(api, sid, "eng-equal-word", "hello=", "hello=");
   ok = ok && assert_chars_output(api, sid, "eng-bslash", "hello\\", "hello\xe3\x80\x81");
   ok = ok && assert_chars_output(api, sid, "cap-bslash", "API\\", "API\xe3\x80\x81");
   ok = ok && assert_chars_output(api, sid, "idle-bslash", "API \\", "API \xe3\x80\x81");
@@ -864,14 +867,16 @@ static int assert_english_mix(RimeApi* api, RimeSessionId sid) {
   /* P1-4 & P1-5: held-dot Escape / Shift_L and camel_raw BLUR must not leak. */
   {
     char got[256] = {0};
+    char leaked_buf[256] = {0};
     api->clear_composition(sid);
     drain_commit(api, sid);
     api->simulate_key_sequence(sid, "openai.c{Escape}");
-    int leaked = take_commit(api, sid, got, sizeof got);
+    int leaked = take_commit(api, sid, leaked_buf, sizeof leaked_buf);
     api->simulate_key_sequence(sid, "vd1");
     take_commit(api, sid, got, sizeof got);
     int good = !leaked && strcmp(got, "\xe5\xa5\xbd") == 0;
-    printf("dot-esc leaked=%d next='%s'%s\n", leaked, got, good ? "" : " FAIL");
+    printf("dot-esc leaked=%d ('%s') next='%s'%s\n", leaked, leaked_buf, got,
+           good ? "" : " FAIL");
     ok = ok && good;
 
     got[0] = 0;

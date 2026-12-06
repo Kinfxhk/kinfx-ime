@@ -1112,7 +1112,18 @@ local function dot_key(env, key)
   if kc >= 0xffe1 and kc <= 0xffee then
     return nil -- a bare modifier (Shift before ?)
   end
-  if kc == 0xff1b or paste_key(env, key) then
+  if kc == 0xff1b then
+    env.dot = nil
+    env.latin = nil
+    env.latin_apos = false
+    reset()
+    local ctx = env.engine.context
+    S.guard = true
+    ctx:clear()
+    S.guard = false
+    return kAccepted
+  end
+  if paste_key(env, key) then
     env.dot = nil
     return nil
   end
@@ -1598,6 +1609,15 @@ local function func(key, env)
       env.latin = token
       set_input(ctx, token)
       return kAccepted
+    elseif kc == 0xff1b then
+      env.latin, env.latin_apos, env.dot = nil, false, nil
+      reset()
+      S.guard = true
+      ctx:clear()
+      S.guard = false
+      return kAccepted
+    elseif paste_key(env, key) then
+      env.latin, env.latin_apos, env.dot = nil, false, nil
     elseif not (kc >= 0xffe1 and kc <= 0xffee and kc ~= 0xffe5 and kc ~= 0xffe6) then
       env.latin, env.latin_apos = nil, false -- not a modifier press: v0.5.9 text, then this key as usual
       commit_word(env, ctx, fallback)
@@ -2089,7 +2109,9 @@ function process(key, env)
   -- Once this is an English word, every typed symbol is ASCII. Dot/hyphen/
   -- contraction continuation rules above still run first; Chinese menus still
   -- retain their number/Space/arrow/equal bindings.
-  if plain and ctx:has_menu()
+  local _, mseg, mps = menu_page(env, ctx)
+  local can_page = mseg and mseg:get_candidate_at(mps) ~= nil and S.pending == ""
+  if plain and can_page
      and (kc == 0x3d or (kc == 0x2d and env.hyphen == "off")) then
     flush(env)
     return kNoop
