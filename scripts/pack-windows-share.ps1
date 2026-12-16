@@ -78,7 +78,12 @@ try {
   }
   $share = @'
 KINFX 中英混打輸入法 — Windows 11 分享包
-版本見 GitHub Releases：https://github.com/Kinfxhk/kinfx-ime/releases
+這份 zip 是打包當下那份 repo 的方案。版本見 schemas/kinfx-quick/kinfx_quick.schema.yaml。
+它由 scripts/pack-windows-share.ps1 在本機產生。
+目前引擎的源碼在 main：https://github.com/Kinfxhk/kinfx-ime
+v0.6.0 發佈頁的附加檔是 kinfx_quick.cin。
+已上架的平台 zip 是 v0.5.12：
+https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12
 
 1. 裝 Weasel（小狼毫）：winget install Rime.Weasel
    或 https://github.com/rime/weasel/releases

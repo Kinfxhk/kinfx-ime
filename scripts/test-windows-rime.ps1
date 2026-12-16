@@ -307,6 +307,13 @@ patch:
     Assert-True 'zip has lexicon notice' ($names -contains 'lexicon/NOTICE')
     Assert-True 'zip has quick dict' ($names -contains 'schemas/kinfx-quick/kinfx_quick.dict.yaml')
     Assert-True 'zip has share blurb' ($names -contains 'WINDOWS-SHARE.txt')
+    $shareEntry = $archive.Entries | Where-Object { $_.FullName -eq 'WINDOWS-SHARE.txt' }
+    $shareReader = New-Object System.IO.StreamReader($shareEntry.Open())
+    try { $shareText = $shareReader.ReadToEnd() } finally { $shareReader.Dispose() }
+    Assert-True 'share blurb names the packed schema version' ($shareText -match 'kinfx_quick.schema.yaml')
+    Assert-True 'share blurb points at main' ($shareText -match 'https://github.com/Kinfxhk/kinfx-ime')
+    Assert-True 'share blurb labels the published zip as v0.5.12' ($shareText -match 'v0.5.12')
+    Assert-True 'share blurb names the v0.6.0 cin asset' ($shareText -match 'kinfx_quick.cin')
     Assert-True 'zip has weasel skin example' ($names -contains 'schemas/examples/weasel.custom.yaml.example')
     Assert-True 'zip omits third_party' (-not ($names | Where-Object { $_ -like 'third_party/*' }))
     Assert-True 'zip uses forward slashes' (-not ($names | Where-Object { $_ -match '\\' }))

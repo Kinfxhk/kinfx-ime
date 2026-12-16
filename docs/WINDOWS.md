@@ -39,6 +39,16 @@ winget install Rime.Weasel
 
 ## 安裝 KINFX schema
 
+目前引擎是 **v0.6.0**，在 repo 的 `main`。在這份 checkout 的根目錄執行下面的腳本。GitHub 上最後一套已上架的 [kinfx-ime-windows-share.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip) 是 [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12)。[v0.6.0 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) 的附加檔只有 `kinfx_quick.cin`。標籤 `v0.6.0` 比 `main` 舊。
+
+沒有 git 時，用下面第一段指令下載 [main 源碼 zip](https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip)（GitHub 依 `main` 產生的 repo 源碼），進入 `kinfx-ime-main`，再用第二段指令安裝。
+
+```powershell
+Invoke-WebRequest -Uri https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip -OutFile kinfx-ime-main.zip
+Expand-Archive -Path .\kinfx-ime-main.zip -DestinationPath .
+cd .\kinfx-ime-main
+```
+
 用**平常打字的那個 Windows 帳戶**執行，不要「以系統管理員身分執行」。提升之後 `%APPDATA%` 可能是管理員設定檔，schema 會放到錯誤的用戶。
 
 ```powershell
@@ -164,7 +174,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-windows.
 
 ## 分享包
 
-給朋友的 zip 要保留目錄，讓 `install-windows.ps1` 找到 `schemas/` 和 `lexicon/`。
+給朋友的 zip 要保留目錄，讓 `install-windows.ps1` 找到 `schemas/` 和 `lexicon/`。在 `main` 的 checkout 執行；腳本只寫本機的 `dist/`，不會建立 tag，也不會上傳到 GitHub Releases。zip 的內容是打包當下那份 checkout。Releases 上現有的平台 zip 仍是 v0.5.12。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows-share.ps1
