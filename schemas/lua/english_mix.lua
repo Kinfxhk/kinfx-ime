@@ -602,6 +602,7 @@ local function read_env(env)
   -- highlighted candidate, then the punctuator types 。 (vd. -> 好。, Windows Quick)
   -- | true = "." pages (Weasel's paging_with_comma_period binding).
   env.period_pages = pm.config_bool(config, "win_quick/period_pages", false)
+  env.tab_expand = pm.config_bool(config, "win_quick/tab_expand", true)
   env.commit_key = config_str(config, "english/commit_key", "Shift_L")
   env.commit_code = KEYCODE[env.commit_key] or 0xffe1
   env.en_mem = pm.new_memory(env, "kinfx_en")
@@ -2111,6 +2112,9 @@ function process(key, env)
      and not (key:ctrl() or key:alt() or key:super()) then
     if assoc_active(ctx) then
       close_assoc(ctx)
+      return kNoop
+    end
+    if env.tab_expand and ctx:has_menu() then
       return kNoop
     end
     if S.tracking or R.alive or ctx:is_composing() or hidden_hold(env, ctx) then
