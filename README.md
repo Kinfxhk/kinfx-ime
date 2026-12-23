@@ -2,7 +2,7 @@
 
 香港繁體速成。打英文不必切換模式，候選字次序與 Windows 11 微軟速成逐頁一致。
 
-**最新版本：v0.6.0**（2026-11-21）· [發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0)
+**最新版本：v0.6.1**（2026-12-21）· [發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1)
 
 > **雙軌同步維護**：本 repo 是 KINFX 輸入法的單一核心引擎與 Rime 方案包（供小狼毫／鼠鬚管／Fcitx5-Rime 使用，含粵拼與 `.cin` 匯出），與獨立直裝版 [KINFX Input](https://github.com/Kinfxhk/kinfx-input) 共用同一套引擎並持續同步更新。
 
@@ -26,13 +26,52 @@ OpenVanilla 用的靜態碼表：`python3 scripts/export_quick_cin.py` 寫入 `e
 
 已用小狼毫、鼠鬚管或 Fcitx5：用本方案包。小狼毫、鼠鬚管、Fcitx5 是 Rime 上游宿主，請另行安裝。安裝腳本會先備份原有設定，也不會刪除原有方案。
 
-| 平台 | 方案包（引擎 [v0.6.0](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0)；現成 zip 仍為 [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12)） |
+目前引擎是 **v0.6.1**，在 [`main`](https://github.com/Kinfxhk/kinfx-ime)。三個平台都從這份源碼安裝。標籤 `v0.6.1` 與 `main` 同一提交。[v0.6.1 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1) 沒有附加檔。[v0.6.0 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) 的附加檔是 `kinfx_quick.cin`。已上架的 Windows／macOS 方案 zip 仍是 [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12)。
+
+### 從 main 安裝 v0.6.1
+
+```bash
+git clone https://github.com/Kinfxhk/kinfx-ime.git
+cd kinfx-ime
+```
+
+沒有 git 時，下載 [main 源碼 zip](https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip)。這是 GitHub 依 `main` 產生的 repo 源碼，解壓後目錄是 `kinfx-ime-main`。
+
+```bash
+curl -L -o kinfx-ime-main.zip https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip
+unzip kinfx-ime-main.zip
+cd kinfx-ime-main
+```
+
+```powershell
+Invoke-WebRequest -Uri https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip -OutFile kinfx-ime-main.zip
+Expand-Archive -Path .\kinfx-ime-main.zip -DestinationPath .
+cd .\kinfx-ime-main
+```
+
+| 平台 | 在源碼目錄執行 |
+| --- | --- |
+| Windows | `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1` |
+| macOS | `bash scripts/install-macos.sh` |
+| Linux | `./scripts/install-linux.sh`，然後 `./scripts/linux-free-left-shift.sh` |
+
+Windows 可以在同一份 checkout 自行打包給別人：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pack-windows-share.ps1
+```
+
+產出 `dist/kinfx-ime-windows-share.zip`（`dist/` 不納入 git）。腳本只寫本機檔案。macOS 沒有對應的打包腳本，用上面的 `install-macos.sh`。
+
+### 最後一套已上架的平台 zip（v0.5.12）
+
+| 平台 | 檔案 |
 | --- | --- |
 | Windows | [kinfx-ime-windows-share.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip) |
 | macOS | [kinfx-ime-macos.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-macos.zip) |
-| Linux | 沒有 zip。Clone 本 repo 後執行 `scripts/install-linux.sh` |
+| Linux | 沒有 zip。用上一節的 `main` 源碼 |
 
-v0.6.0 方案已在 `main`。尚未另打新 zip，上方下載連結暫指向最後一套已上架的 v0.5.12 包。
+這兩份 zip 是 v0.5.12 的方案包。解壓後同樣執行該平台的安裝腳本。
 
 ### 獨立直裝（[KINFX Input](https://github.com/Kinfxhk/kinfx-input)）
 
@@ -47,21 +86,22 @@ macOS 雙擊 `.pkg`。Windows 以系統管理員執行 `.exe`。Linux：`sudo ap
 ### Windows 11
 
 1. 安裝小狼毫：在 PowerShell 執行 `winget install Rime.Weasel`。
-2. 下載 [kinfx-ime-windows-share.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip)，然後解壓。
-3. 在解壓出來的資料夾，用平時打字的帳戶（不要用系統管理員）執行：
+2. 取得上面的 `main` 源碼。在該目錄，用平時打字的帳戶（不要用系統管理員）執行：
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
    ```
 
-4. 按 **Win+Space** 選小狼毫，再按 Ctrl+` 或 F4，選「**KINFX 中英混打輸入法 · 速成**」。
+3. 按 **Win+Space** 選小狼毫，再按 Ctrl+` 或 F4，選「**KINFX 中英混打輸入法 · 速成**」。
+
+只要已上架的 v0.5.12 包：下載 [kinfx-ime-windows-share.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip)，解壓後執行同一條指令。
 
 卸載：`scripts\uninstall-windows.ps1`。粵拼方案要另外把 rime-cantonese 的 `jyut6ping3*.yaml` 和 `essay-cantonese.txt` 放進 `%APPDATA%\Rime`。詳細步驟見 `docs/WINDOWS.md`。
 
 ### macOS
 
 1. 安裝鼠鬚管：`brew install --cask squirrel-app`（或自行安裝 Squirrel.app）。
-2. 下載 [kinfx-ime-macos.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-macos.zip)，解壓後在資料夾內執行：
+2. 在 `main` 源碼目錄執行：
 
    ```bash
    bash scripts/install-macos.sh
@@ -70,7 +110,7 @@ macOS 雙擊 `.pkg`。Windows 以系統管理員執行 `.exe`。Linux：`sudo ap
 3. 系統設定 → 鍵盤 → 輸入方式 → 加入「鼠鬚管」。
 4. 按 Ctrl+` 選「KINFX 中英混打輸入法 · 速成」。
 
-不需要系統管理員權限。
+不需要系統管理員權限。只要已上架的 v0.5.12 包：下載 [kinfx-ime-macos.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-macos.zip)，解壓後執行同一條指令。
 
 ### Linux（Fcitx5）
 
@@ -81,7 +121,7 @@ macOS 雙擊 `.pkg`。Windows 以系統管理員執行 `.exe`。Linux：`sudo ap
      rime-data-cangjie5 rime-data-jyut6ping3 rime-essay rime-prelude rime-data-luna-pinyin
    ```
 
-2. 沒有 zip。Clone 後安裝：`git clone https://github.com/Kinfxhk/kinfx-ime.git && cd kinfx-ime && ./scripts/install-linux.sh`
+2. 在 `main` 源碼目錄安裝：`./scripts/install-linux.sh`
 3. Fcitx5 設定 → 加入「中州韻」→ 選「KINFX 中英混打輸入法 · 速成」。
 4. 讓左 Shift 可以上屏英文：`./scripts/linux-free-left-shift.sh`。Fcitx5 預設用左 Shift 切換輸入法；這個腳本只移除左 Shift，保留 Ctrl+Space，執行 `--undo` 可還原。
 
@@ -94,7 +134,7 @@ macOS 雙擊 `.pkg`。Windows 以系統管理員執行 `.exe`。Linux：`sudo ap
 | 項目 | Windows | macOS | Linux |
 | --- | --- | --- | --- |
 | 載入 KINFX 的輸入法 | 小狼毫 | 鼠鬚管 | Fcitx5 + fcitx5-rime |
-| 安裝 | zip + `install-windows.ps1` | zip + `install-macos.sh` | git + `install-linux.sh` |
+| 安裝 | `main` 源碼 + `install-windows.ps1`（已上架 zip 為 v0.5.12） | `main` 源碼 + `install-macos.sh`（已上架 zip 為 v0.5.12） | `main` 源碼 + `install-linux.sh` |
 | 左 Shift 上屏英文 | 直接可用 | 直接可用 | 先執行 `linux-free-left-shift.sh` |
 | 打字中途貼上 | Ctrl+V：收起輸入再貼上 | Cmd+V：已打的字母會先上屏，請先按 Esc 再貼 | Ctrl+V：與 Windows 相同 |
 | 候選窗外觀 | KINFX 皮膚（正黑體、圓角） | 跟鼠鬚管主題 | 跟 Fcitx5 主題 |
@@ -227,6 +267,7 @@ macOS 與 Linux 新版本的其餘項目，以直接呼叫 Rime 引擎的方式�
 
 完整紀錄見 [Releases](https://github.com/Kinfxhk/kinfx-ime/releases)。
 
+- **v0.6.1**：`Shift_L`、`Shift_R`、`Ctrl+Space`、`CapsLock` 切換模式不再卡住；常用字歷史改為原子寫入；各輸入環境的聯想狀態分開；可辨認 `C#`、`F#`；可用 `user_en_names.txt` 自訂英文名；啟用 `win_quick/tab_expand` 時 Tab 會展開候選。
 - **v0.6.0**：恢復作為單一核心引擎持續維護，合流 `KINFX Input`（0.1.1–0.1.13）的引擎改進：`hello.vd1` 不再卡住、支援 `don't`/`it's` 縮寫、`Enter`/`?`/`!`/`:`/`;`/`)` 可上屏英文、移除 5 字母前綴空白誤觸、全形空白維持 `U+0020`、擴充英文短詞表、支援 `english/blur_short`、聯想詞按 Enter 關閉並正常換行，同時保留 v0.5.12 失焦保護。
 - **v0.5.12**：選字後切換到其他視窗，聯想詞選單不再自己重新彈出、停留在畫面上（之前要按 Esc 才消失）。
 - **v0.5.11**：單向匯出靜態速成 `.cin`（`python3 scripts/export_quick_cin.py` → `exports/kinfx_quick.cin`，只有字碼，不含中英混打、Lua、聯想，不保證與 OpenVanilla 內建簡易表完全一致）；README 加上 KINFX Input v0.1.3 直裝連結。
@@ -272,9 +313,11 @@ KINFX is a Hong Kong Traditional Chinese Sucheng (Quick) Rime schema for Weasel 
 - Candidate order matches Windows 11 Microsoft Quick on every page (658/658 two-letter codes); the third key tops out like Windows.
 - Type lowercase English without switching modes: Space commits a word and adds a space (`startup` → `startup `); a Left Shift tap commits short words (`of`). Brand names are capitalised (`adsense` → `AdSense`).
 - Hong Kong characters, common phrases (`ofc` → 人類) and association words after a pick.
-- Latest engine is [v0.6.0](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) on `main`. Packaged zips are still [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12): [Windows zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip), [macOS zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-macos.zip). Linux has no zip; clone the repo and run `scripts/install-linux.sh`, then `scripts/linux-free-left-shift.sh`. Weasel, Squirrel and Fcitx5 are separate host installs.
+- Current engine is schema v0.6.1 on [`main`](https://github.com/Kinfxhk/kinfx-ime). Tag `v0.6.1` is that same commit. Install that tree: `git clone https://github.com/Kinfxhk/kinfx-ime.git`, then `scripts/install-windows.ps1`, `scripts/install-macos.sh`, or `scripts/install-linux.sh` plus `scripts/linux-free-left-shift.sh`. Without git, download the branch source archive [main.zip](https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip) (repository source; the unpacked folder is `kinfx-ime-main`) and run the same script. The [v0.6.1 release](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1) has no uploaded files. The [v0.6.0 release](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) attachment is `kinfx_quick.cin`. Weasel, Squirrel and Fcitx5 are separate host installs.
+- Last packaged platform zips are [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12): [Windows zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip), [macOS zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-macos.zip). Linux has no zip. `scripts/pack-windows-share.ps1` writes a local Windows zip of the checkout (`dist/kinfx-ime-windows-share.zip`) and does not publish it. macOS has no pack script; use `scripts/install-macos.sh` on the `main` checkout.
 - Standalone installers ([KINFX Input v0.1.13](https://github.com/Kinfxhk/kinfx-input/releases/tag/v0.1.13)): [macOS .pkg](https://github.com/Kinfxhk/kinfx-input/releases/download/v0.1.13/KINFX-Input-0.1.13-macOS.pkg), [Windows .exe](https://github.com/Kinfxhk/kinfx-input/releases/download/v0.1.13/KINFX-Input-0.1.13-Windows-x64.exe), [Linux .deb](https://github.com/Kinfxhk/kinfx-input/releases/download/v0.1.13/kinfx-input_0.1.13_amd64.deb).
 - Platform notes: on macOS, Cmd+V while composing first commits the typed letters, so press Esc first. Linux needs the Left Shift script.
+- v0.6.1: mode switches on Shift, Ctrl+Space, and Caps Lock no longer stick; user-word history is written atomically; association state is per input context; `C#` and `F#` stay Latin; `user_en_names.txt` adds custom English names; Tab expands candidates when `win_quick/tab_expand` is on.
 - v0.6.0: the engine is actively maintained again as the single source of truth, taking in KINFX Input (0.1.1–0.1.13) improvements (`hello.vd1`, contractions, punctuation commit, association Enter) while keeping the v0.5.12 focus-loss fix.
 - v0.5.12: the association list no longer reopens and stays on screen after you pick a character and then switch to another window.
 - v0.5.11: one-way static Sucheng `.cin` export (`scripts/export_quick_cin.py` → `exports/kinfx_quick.cin`; character table only) and README links to KINFX Input v0.1.3.
