@@ -39,7 +39,7 @@ winget install Rime.Weasel
 
 ## 安裝 KINFX schema
 
-目前引擎是 **v0.6.0**，在 repo 的 `main`。在這份 checkout 的根目錄執行下面的腳本。GitHub 上最後一套已上架的 [kinfx-ime-windows-share.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip) 是 [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12)。[v0.6.0 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) 的附加檔只有 `kinfx_quick.cin`。標籤 `v0.6.0` 比 `main` 舊。
+目前引擎是 **v0.6.1**，在 repo 的 `main`。標籤 `v0.6.1` 與 `main` 同一提交。在這份 checkout 的根目錄執行下面的腳本。GitHub 上最後一套已上架的 [kinfx-ime-windows-share.zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip) 是 [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12)。[v0.6.1 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1) 沒有附加檔。[v0.6.0 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) 的附加檔是 `kinfx_quick.cin`。
 
 沒有 git 時，用下面第一段指令下載 [main 源碼 zip](https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip)（GitHub 依 `main` 產生的 repo 源碼），進入 `kinfx-ime-main`，再用第二段指令安裝。
 

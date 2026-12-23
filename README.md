@@ -2,7 +2,7 @@
 
 香港繁體速成。打英文不必切換模式，候選字次序與 Windows 11 微軟速成逐頁一致。
 
-**最新版本：v0.6.0**（2026-11-21）· [發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0)
+**最新版本：v0.6.1**（2026-12-21）· [發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1)
 
 > **雙軌同步維護**：本 repo 是 KINFX 輸入法的單一核心引擎與 Rime 方案包（供小狼毫／鼠鬚管／Fcitx5-Rime 使用，含粵拼與 `.cin` 匯出），與獨立直裝版 [KINFX Input](https://github.com/Kinfxhk/kinfx-input) 共用同一套引擎並持續同步更新。
 
@@ -26,9 +26,9 @@ OpenVanilla 用的靜態碼表：`python3 scripts/export_quick_cin.py` 寫入 `e
 
 已用小狼毫、鼠鬚管或 Fcitx5：用本方案包。小狼毫、鼠鬚管、Fcitx5 是 Rime 上游宿主，請另行安裝。安裝腳本會先備份原有設定，也不會刪除原有方案。
 
-目前引擎是 **v0.6.0**，在 [`main`](https://github.com/Kinfxhk/kinfx-ime)。三個平台都從這份源碼安裝。[v0.6.0 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) 的附加檔只有 `kinfx_quick.cin`。標籤 `v0.6.0` 比 `main` 舊，其後的修正已經在 `main`。已上架的 Windows／macOS 方案 zip 仍是 [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12)。
+目前引擎是 **v0.6.1**，在 [`main`](https://github.com/Kinfxhk/kinfx-ime)。三個平台都從這份源碼安裝。標籤 `v0.6.1` 與 `main` 同一提交。[v0.6.1 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1) 沒有附加檔。[v0.6.0 發佈頁](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) 的附加檔是 `kinfx_quick.cin`。已上架的 Windows／macOS 方案 zip 仍是 [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12)。
 
-### 從 main 安裝 v0.6.0
+### 從 main 安裝 v0.6.1
 
 ```bash
 git clone https://github.com/Kinfxhk/kinfx-ime.git
@@ -267,6 +267,7 @@ macOS 與 Linux 新版本的其餘項目，以直接呼叫 Rime 引擎的方式�
 
 完整紀錄見 [Releases](https://github.com/Kinfxhk/kinfx-ime/releases)。
 
+- **v0.6.1**：`Shift_L`、`Shift_R`、`Ctrl+Space`、`CapsLock` 切換模式不再卡住；常用字歷史改為原子寫入；各輸入環境的聯想狀態分開；可辨認 `C#`、`F#`；可用 `user_en_names.txt` 自訂英文名；啟用 `win_quick/tab_expand` 時 Tab 會展開候選。
 - **v0.6.0**：恢復作為單一核心引擎持續維護，合流 `KINFX Input`（0.1.1–0.1.13）的引擎改進：`hello.vd1` 不再卡住、支援 `don't`/`it's` 縮寫、`Enter`/`?`/`!`/`:`/`;`/`)` 可上屏英文、移除 5 字母前綴空白誤觸、全形空白維持 `U+0020`、擴充英文短詞表、支援 `english/blur_short`、聯想詞按 Enter 關閉並正常換行，同時保留 v0.5.12 失焦保護。
 - **v0.5.12**：選字後切換到其他視窗，聯想詞選單不再自己重新彈出、停留在畫面上（之前要按 Esc 才消失）。
 - **v0.5.11**：單向匯出靜態速成 `.cin`（`python3 scripts/export_quick_cin.py` → `exports/kinfx_quick.cin`，只有字碼，不含中英混打、Lua、聯想，不保證與 OpenVanilla 內建簡易表完全一致）；README 加上 KINFX Input v0.1.3 直裝連結。
@@ -312,10 +313,11 @@ KINFX is a Hong Kong Traditional Chinese Sucheng (Quick) Rime schema for Weasel 
 - Candidate order matches Windows 11 Microsoft Quick on every page (658/658 two-letter codes); the third key tops out like Windows.
 - Type lowercase English without switching modes: Space commits a word and adds a space (`startup` → `startup `); a Left Shift tap commits short words (`of`). Brand names are capitalised (`adsense` → `AdSense`).
 - Hong Kong characters, common phrases (`ofc` → 人類) and association words after a pick.
-- Current engine is schema v0.6.0 on [`main`](https://github.com/Kinfxhk/kinfx-ime). Install that tree: `git clone https://github.com/Kinfxhk/kinfx-ime.git`, then `scripts/install-windows.ps1`, `scripts/install-macos.sh`, or `scripts/install-linux.sh` plus `scripts/linux-free-left-shift.sh`. Without git, download the branch source archive [main.zip](https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip) (repository source; the unpacked folder is `kinfx-ime-main`) and run the same script. The [v0.6.0 release](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) attachment is `kinfx_quick.cin` only. Tag `v0.6.0` is behind `main`. Weasel, Squirrel and Fcitx5 are separate host installs.
+- Current engine is schema v0.6.1 on [`main`](https://github.com/Kinfxhk/kinfx-ime). Tag `v0.6.1` is that same commit. Install that tree: `git clone https://github.com/Kinfxhk/kinfx-ime.git`, then `scripts/install-windows.ps1`, `scripts/install-macos.sh`, or `scripts/install-linux.sh` plus `scripts/linux-free-left-shift.sh`. Without git, download the branch source archive [main.zip](https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.zip) (repository source; the unpacked folder is `kinfx-ime-main`) and run the same script. The [v0.6.1 release](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1) has no uploaded files. The [v0.6.0 release](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.0) attachment is `kinfx_quick.cin`. Weasel, Squirrel and Fcitx5 are separate host installs.
 - Last packaged platform zips are [v0.5.12](https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.5.12): [Windows zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip), [macOS zip](https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-macos.zip). Linux has no zip. `scripts/pack-windows-share.ps1` writes a local Windows zip of the checkout (`dist/kinfx-ime-windows-share.zip`) and does not publish it. macOS has no pack script; use `scripts/install-macos.sh` on the `main` checkout.
 - Standalone installers ([KINFX Input v0.1.13](https://github.com/Kinfxhk/kinfx-input/releases/tag/v0.1.13)): [macOS .pkg](https://github.com/Kinfxhk/kinfx-input/releases/download/v0.1.13/KINFX-Input-0.1.13-macOS.pkg), [Windows .exe](https://github.com/Kinfxhk/kinfx-input/releases/download/v0.1.13/KINFX-Input-0.1.13-Windows-x64.exe), [Linux .deb](https://github.com/Kinfxhk/kinfx-input/releases/download/v0.1.13/kinfx-input_0.1.13_amd64.deb).
 - Platform notes: on macOS, Cmd+V while composing first commits the typed letters, so press Esc first. Linux needs the Left Shift script.
+- v0.6.1: mode switches on Shift, Ctrl+Space, and Caps Lock no longer stick; user-word history is written atomically; association state is per input context; `C#` and `F#` stay Latin; `user_en_names.txt` adds custom English names; Tab expands candidates when `win_quick/tab_expand` is on.
 - v0.6.0: the engine is actively maintained again as the single source of truth, taking in KINFX Input (0.1.1–0.1.13) improvements (`hello.vd1`, contractions, punctuation commit, association Enter) while keeping the v0.5.12 focus-loss fix.
 - v0.5.12: the association list no longer reopens and stays on screen after you pick a character and then switch to another window.
 - v0.5.11: one-way static Sucheng `.cin` export (`scripts/export_quick_cin.py` → `exports/kinfx_quick.cin`; character table only) and README links to KINFX Input v0.1.3.

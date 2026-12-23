@@ -14,10 +14,12 @@ MAIN_SOURCE_ZIP = "https://github.com/Kinfxhk/kinfx-ime/archive/refs/heads/main.
 CLONE = "git clone https://github.com/Kinfxhk/kinfx-ime.git"
 WIN_ZIP = "https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-windows-share.zip"
 MAC_ZIP = "https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.5.12/kinfx-ime-macos.zip"
-# A v0.6.0 platform package was never uploaded. These URLs must stay absent.
-ABSENT_V060_ZIPS = (
+# No v0.6.0 or v0.6.1 platform package was uploaded. These URLs must stay absent.
+ABSENT_PLATFORM_ZIPS = (
     "https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.6.0/kinfx-ime-windows-share.zip",
     "https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.6.0/kinfx-ime-macos.zip",
+    "https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.6.1/kinfx-ime-windows-share.zip",
+    "https://github.com/Kinfxhk/kinfx-ime/releases/download/v0.6.1/kinfx-ime-macos.zip",
 )
 
 
@@ -38,7 +40,8 @@ class ReadmeInstallTests(unittest.TestCase):
         self.assertIn("scripts/install-linux.sh", section)
         self.assertIn("pack-windows-share.ps1", section)
         self.assertIn("Invoke-WebRequest -Uri " + MAIN_SOURCE_ZIP, section)
-        self.assertIn("v0.6.0", section)
+        self.assertIn("v0.6.1", section)
+        self.assertIn("https://github.com/Kinfxhk/kinfx-ime/releases/tag/v0.6.1", section)
         self.assertIn("kinfx_quick.cin", section)
         # The numbered Windows and macOS steps run the checkout scripts
         # before they mention the old packaged zips.
@@ -56,7 +59,7 @@ class ReadmeInstallTests(unittest.TestCase):
         self.assertIn(WIN_ZIP, section)
         self.assertIn(MAC_ZIP, section)
         self.assertIn("最後一套已上架的平台 zip（v0.5.12）", section)
-        for url in ABSENT_V060_ZIPS:
+        for url in ABSENT_PLATFORM_ZIPS:
             self.assertNotIn(url, text)
 
     def test_english_summary_matches(self):
@@ -70,8 +73,9 @@ class ReadmeInstallTests(unittest.TestCase):
         self.assertIn(WIN_ZIP, english)
         self.assertIn(MAC_ZIP, english)
         self.assertIn("v0.5.12", english)
+        self.assertIn("v0.6.1", english)
         self.assertIn("kinfx_quick.cin", english)
-        for url in ABSENT_V060_ZIPS:
+        for url in ABSENT_PLATFORM_ZIPS:
             self.assertNotIn(url, english)
 
 
@@ -82,8 +86,9 @@ class WindowsDocTests(unittest.TestCase):
         self.assertIn(WIN_ZIP, text)
         self.assertIn("v0.5.12", text)
         self.assertIn("pack-windows-share.ps1", text)
+        self.assertIn("v0.6.1", text)
         self.assertIn("kinfx_quick.cin", text)
-        for url in ABSENT_V060_ZIPS:
+        for url in ABSENT_PLATFORM_ZIPS:
             self.assertNotIn(url, text)
 
     def test_local_windows_pack_blurb_names_main_and_v0512(self):
@@ -91,9 +96,10 @@ class WindowsDocTests(unittest.TestCase):
         self.assertIn("kinfx_quick.schema.yaml", text)
         self.assertIn("https://github.com/Kinfxhk/kinfx-ime", text)
         self.assertIn("v0.5.12", text)
+        self.assertIn("v0.6.1", text)
         self.assertIn("kinfx_quick.cin", text)
         self.assertNotIn("版本見 GitHub Releases", text)
-        for url in ABSENT_V060_ZIPS:
+        for url in ABSENT_PLATFORM_ZIPS:
             self.assertNotIn(url, text)
 
 
