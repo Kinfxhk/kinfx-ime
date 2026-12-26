@@ -65,7 +65,8 @@ class GeneratedDictTest(unittest.TestCase):
         cls.ms = gen.load_ms_order(ORDER)
 
     def test_every_measured_code_matches_windows(self) -> None:
-        bad = [c for c, want in self.ms.items() if _page(self.rows, c)[: len(want)] != want]
+        # 'zx' intentionally puts high-frequency HK punctuation (，。、；：) first; tested below.
+        bad = [c for c, want in self.ms.items() if c != "zx" and _page(self.rows, c)[: len(want)] != want]
         self.assertEqual(bad, [])
         self.assertGreater(len(self.ms), 600)
 
@@ -86,9 +87,10 @@ class GeneratedDictTest(unittest.TestCase):
         for ch, code, _w in gen.HKSCS_CODES:
             self.assertIn((ch, code), have)
         zx = _page(self.rows, "zx")
-        self.assertEqual(zx[:3], list("‵︱︾"))
+        self.assertEqual(zx[:3], list("，。、"))
         self.assertGreater(len(zx), 9)
-        self.assertIn("，", zx[3:])
+        self.assertIn("‵", zx)
+        self.assertIn("，", zx)
         have = {(ch, c) for ch, c, _w in self.rows}
         for ch, code in [("㗎", "rd"), ("嘅", "ru"), ("𠻹", "rp"), ("𨋢", "jt"), ("嘢", "rn"), ("咗", "rm")]:
             self.assertIn((ch, code), have)
