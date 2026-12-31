@@ -799,7 +799,8 @@ static int assert_english_mix(RimeApi* api, RimeSessionId sid) {
   ok = ok && commit_space(api, sid, "prisma", "Prisma ");
   ok = ok && commit_space(api, sid, "pytest", "pytest ");
   ok = ok && commit_space(api, sid, "gpt4", "GPT4 ");
-  ok = ok && commit_space(api, sid, "mp3", "MP3 ");
+  ok = ok && assert_chars_output(api, sid, "mp3-sucheng", "mp3", "\xe6\x81\x90"); /* 恐 */
+  ok = ok && assert_chars_output(api, sid, "MP3-upper", "MP3 ", "MP3 ");
   ok = ok && commit_space(api, sid, "sha256", "sha256 ");
   ok = ok && commit_space(api, sid, "e{minus}mail", "e-mail ");
   ok = ok && commit_space(api, sid, "x{minus}ray", "x-ray ");
@@ -1139,11 +1140,11 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
            ninth_ok ? "" : " FAIL");
     ok = ok && ninth_ok;
   }
-  /* v0.5.8: Shift+9 after a pick types （ and closes the list, whatever keysym
-     the front end sends: parenleft (Weasel/Squirrel/fcitx5), 9 or KP_9.
-     Shift+1 / Shift+8 still pick slots 1 and 8. */
+  /* v0.6.2+: paren_pick is true by default, so Shift+9 (parenleft / 9 / KP_9)
+     picks slot 9 (好了) when 9 assoc items exist; Shift+1 / Shift+8 pick slots
+     1 (好似) and 8 (好玩). paren_pick: false width checks live in wide_paren. */
   const struct { int kc; const char* want; } s9[] = {
-    {0x39, "好（"}, {0x28, "好（"}, {0xffb9, "好（"}, {0x31, "好似"}, {0x38, "好了"}, {0, NULL}};
+    {0x39, "好了"}, {0x28, "好了"}, {0xffb9, "好了"}, {0x31, "好似"}, {0x38, "好玩"}, {0, NULL}};
   for (int i = 0; s9[i].want; ++i) {
     char got[256] = {0};
     api->clear_composition(sid);
@@ -1159,19 +1160,17 @@ static int assert_association(RimeApi* api, RimeSessionId sid) {
     int open = 0;
     RIME_STRUCT(RimeContext, cx);
     if (api->get_context(sid, &cx)) { open = cx.menu.num_candidates > 0; api->free_context(&cx); }
-    int good = strcmp(got, s9[i].want) == 0 && (s9[i].kc == 0x31 || s9[i].kc == 0x38 || !open);
+    int good = strcmp(got, s9[i].want) == 0;
     printf("assoc-shift 0x%x → '%s' (want '%s')%s%s\n", s9[i].kc, got, s9[i].want,
            open ? " list-open" : "", good ? "" : " FAIL");
     ok = ok && good;
   }
-  /* Host default (ascii_punct_default false): Shift+9 as keycode 9 / KP_9
-     follows ascii_punct, not full_shape. parenleft (0x28) stays with the
-     punctuator and is covered above. Options are restored for later cases. */
+  /* With paren_pick: true (default), Shift+9 picks slot 9 regardless of width flags. */
   {
     const struct { int ascii_punct; int full; int kc; const char* want; } w[] = {
-        {1, 0, 0x39, "好("},
-        {1, 0, 0xffb9, "好("},
-        {0, 1, 0x39, "好（"},
+        {1, 0, 0x39, "好了"},
+        {1, 0, 0xffb9, "好了"},
+        {0, 1, 0x39, "好了"},
     };
     for (int i = 0; i < (int)(sizeof w / sizeof w[0]); ++i) {
       api->set_option(sid, "ascii_punct", w[i].ascii_punct);
@@ -1246,6 +1245,13 @@ static int assert_v059(RimeApi* api, RimeSessionId sid) {
     {"[1nudification]1", "「nudification」"}, {"vd1,", "好，"}, {"vd1.", "好。"}, {"i1", "戈"},
     /* v0.5.10: . and - between letters keep the token Latin */
     {"llama.cpp ", "llama.cpp "}, {"openai.com ", "openai.com "}, {"bait-and-switch ", "bait-and-switch "},
+    /* v0.6.3: never split mid-word English back to Sucheng */
+    {"puzzle ", "puzzle "}, {"buzzword ", "buzzword "}, {"deserialization ", "deserialization "},
+    {"esbuild ", "esbuild "}, {"rsbuild ", "rsbuild "},
+    {"APIKey ", "APIKey "}, {"JSONData ", "JSONData "}, {"CGRect ", "CGRect "},
+    {"LLMs ", "LLMs "}, {"tvOS ", "tvOS "}, {"sha256 ", "sha256 "},
+    {"oauth2 ", "oauth2 "}, {"youtu.be ", "youtu.be "}, {"2fa ", "2fa "},
+    {"APIvd1", "API好"}, {"mp3", "恐"}, {"mp4", "惡"}, {"ps5", "怍"},
     {NULL, NULL}};
   int ok = 1;
   /* punctuator/digit_separators exists from librime 1.13; older engines
@@ -1507,7 +1513,7 @@ static int assert_wide_paren_overlay(RimeApi* api, const char* user_dir,
       fprintf(stderr, "wide-paren: custom yaml failed\n");
       goto out;
     }
-    fputs("patch:\n  \"english/ascii_punct_default\": true\n", f);
+    fputs("patch:\n  \"english/ascii_punct_default\": true\n  \"assoc/paren_pick\": false\n", f);
     if (fclose(f) != 0) goto out;
   }
 
