@@ -801,7 +801,7 @@ static int assert_english_mix(RimeApi* api, RimeSessionId sid) {
   ok = ok && commit_space(api, sid, "gpt4", "GPT4 ");
   ok = ok && assert_chars_output(api, sid, "mp3-sucheng", "mp3", "\xe6\x81\x90"); /* 恐 */
   ok = ok && assert_chars_output(api, sid, "MP3-upper", "MP3 ", "MP3 ");
-  ok = ok && commit_space(api, sid, "sha256", "sha256 ");
+  ok = ok && commit_space(api, sid, "sha256", "SHA256 ");
   ok = ok && commit_space(api, sid, "e{minus}mail", "e-mail ");
   ok = ok && commit_space(api, sid, "x{minus}ray", "x-ray ");
   ok = ok && commit_space(api, sid, "hard{minus}coded", "hard-coded ");
@@ -1249,8 +1249,8 @@ static int assert_v059(RimeApi* api, RimeSessionId sid) {
     {"puzzle ", "puzzle "}, {"buzzword ", "buzzword "}, {"deserialization ", "deserialization "},
     {"esbuild ", "esbuild "}, {"rsbuild ", "rsbuild "},
     {"APIKey ", "APIKey "}, {"JSONData ", "JSONData "}, {"CGRect ", "CGRect "},
-    {"LLMs ", "LLMs "}, {"tvOS ", "tvOS "}, {"sha256 ", "sha256 "},
-    {"oauth2 ", "oauth2 "}, {"youtu.be ", "youtu.be "}, {"2fa ", "2fa "},
+    {"LLMs ", "LLMs "}, {"tvOS ", "tvOS "}, {"sha256 ", "SHA256 "},
+    {"oauth2 ", "OAuth2 "}, {"youtu.be ", "youtu.be "}, {"2fa ", "2fa "},
     {"APIvd1", "API好"}, {"mp3", "恐"}, {"mp4", "惡"}, {"ps5", "怍"},
     {NULL, NULL}};
   int ok = 1;
@@ -1513,7 +1513,7 @@ static int assert_wide_paren_overlay(RimeApi* api, const char* user_dir,
       fprintf(stderr, "wide-paren: custom yaml failed\n");
       goto out;
     }
-    fputs("patch:\n  \"english/ascii_punct_default\": true\n  \"assoc/paren_pick\": false\n", f);
+    fputs("patch:\n  \"english/ascii_punct_default\": true\n  \"association/paren_pick\": false\n", f);
     if (fclose(f) != 0) goto out;
   }
 
