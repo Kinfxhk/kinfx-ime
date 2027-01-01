@@ -5,7 +5,7 @@
 
 ---
 name: kinfx_hk_words
-version: "0.4.0"
+version: "0.4.1"
 sort: by_weight
 use_preset_vocabulary: false
 columns:
@@ -41292,7 +41292,7 @@ columns:
 唐三藏	irmmts	548
 磨石子	irmrnd	435
 磨豆腐	irmtib	446
-台下	irmy	444
+台下	irmy	445
 磨下	irmy	444
 店小二	irncmm	591
 磨子	irnd	563
@@ -43422,8 +43422,8 @@ columns:
 支應	jeip	442
 支店	jeir	425
 十法界	jeiwl	474
+支支	jeje	445
 寂寂	jeje	444
-支支	jeje	444
 寂寥	jejh	444
 支幹	jejj	413
 寂寞	jejk	7919
@@ -56432,7 +56432,7 @@ columns:
 患部	lpyl	537
 北邙	lpyl	463
 北部灣	lpylen	839
-北上	lpym	444
+北上	lpym	445
 患上	lpym	444
 悲劇	lpyn	4271
 患處	lpyn	894
@@ -59116,8 +59116,8 @@ columns:
 不溜	mfew	444
 不濟	mfex	444
 不濟事	mfexjn	420
+不肖	mffb	534
 不常	mffb	533
-不肖	mffb	533
 不肖子	mffbnd	424
 烈火見真金	mffbujcc	292
 不煩	mffc	789
@@ -71684,7 +71684,7 @@ columns:
 子洲	ndel	541
 子洲縣	ndelbf	484
 子類	ndfc	866
-子粒	ndft	457
+子粒	ndft	458
 除弊	ndft	457
 柔光	ndfu	582
 柔聲	ndgj	622

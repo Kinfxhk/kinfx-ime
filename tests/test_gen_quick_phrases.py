@@ -2,6 +2,7 @@
 """Lexicon-driven phrase codes: one code per word, no of×c* product."""
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -118,6 +119,32 @@ class PhraseEncodeTest(unittest.TestCase):
         self.assertIn("vdm", caps)
         self.assertNotIn("vdo", caps)
 
+    def test_exact_three_letter_phrase_can_lead_to_exact_four_letter_phrase(self) -> None:
+        rows = [
+            ("嗰時", "rrai", 17174), ("嗰日", "rra", 6140),
+            ("最右", "aekr", 3000), ("最大", "aek", 3000),
+            ("最有", "aekb", 622), ("無錫", "ofch", 3260),
+        ]
+        for order in (rows, rows[::-1]):
+            self.assertEqual(gen.capture_prefixes(order, 19000, 3000), ["aek", "rra", "aekr", "rrai"])
+
+    def test_missing_required_capture_leaves_existing_tables_intact(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            quick, essay = root / "quick", root / "essay"
+            quick.write_text(QUICK, encoding="utf-8")
+            essay.write_text(ESSAY, encoding="utf-8")  # 無錯 is present, 無錫 is missing.
+            argv = [sys.executable, gen.__file__, "--quick", quick, "--essay-cantonese", essay]
+            outputs = ["words", "idioms", "phrase", "capture", "en"]
+            for name in outputs:
+                (root / name).write_text("old", encoding="utf-8")
+                argv.extend([f"--{name}-out", root / name])
+            result = subprocess.run(argv, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("ofch", result.stderr)
+            for name in outputs:
+                self.assertEqual((root / name).read_text(encoding="utf-8"), "old", name)
+
     def test_windows_consistent_phrase_first(self) -> None:
         tops = {"vd": "好", "of": "伙"}
         rows = [("妹妹", "vdvd", 85071), ("好好", "vdvd", 19833), ("樂樂", "vdvd", 900)]
@@ -126,6 +153,14 @@ class PhraseEncodeTest(unittest.TestCase):
         self.assertEqual(lifted, 1)
         self.assertEqual(gen.windows_text("vdof", tops), "好伙")
         self.assertIsNone(gen.windows_text("ofc", tops))
+
+    def test_windows_phrase_wins_tie_without_boosting_uncontested_codes(self) -> None:
+        rows = [("不常", "mffb", 533), ("不肖", "mffb", 533), ("好好", "vdvd", 123)]
+        tops = {"mf": "不", "fb": "肖", "vd": "好"}
+        out, lifted = gen.lift_windows_consistent(rows, tops)
+        self.assertEqual(lifted, 1)
+        self.assertEqual(out, [("不肖", "mffb", 534), ("不常", "mffb", 533), ("好好", "vdvd", 123)])
+        self.assertEqual(gen.lift_windows_consistent(out, tops), (out, 0))
 
     def test_prefix_order_exact_before_tail(self) -> None:
         rows = [
