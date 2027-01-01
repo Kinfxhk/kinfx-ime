@@ -70,6 +70,14 @@ class GeneratedDictTest(unittest.TestCase):
         self.assertEqual(bad, [])
         self.assertGreater(len(self.ms), 600)
 
+    def test_rebuilding_preserves_shipped_zx_punctuation(self) -> None:
+        rows, _ = gen.build_rows(self.ms, [], {}, {})
+        gen.assert_ms_order(rows, self.ms)
+        rebuilt = gen.append_overlays(rows)
+        gen.assert_ms_order(rebuilt, self.ms)
+        self.assertEqual(_page(rebuilt, "zx"), _page(self.rows, "zx"))
+        self.assertEqual(gen.append_overlays(rebuilt), rebuilt)
+
     def test_known_pages(self) -> None:
         self.assertEqual("".join(_page(self.rows, "vd")[:18]), "好她妹紆巢媒彙綑綵嫻槳樂繅孿姀孥姝婐")
         self.assertEqual("".join(_page(self.rows, "hi")[:9]), "凡么丟夙舟卵我私的")
