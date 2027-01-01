@@ -14,6 +14,16 @@ import gen_assoc as gen
 
 
 class EncodeTest(unittest.TestCase):
+    def test_base_assoc_skips_invalid_codes_without_aliasing_real_heads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "assoc.dict.yaml"
+            base.write_text(
+                "---\n...\n日\tgcq\t9000\n日\tagcba\t8000\n日\tgcba\t200\n"
+                f"呀\t{gen.encode_char('𠻹')}\t500\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(gen.load_base_assoc_weights(base), {"成日": 200, "𠻹呀": 500})
+
     def test_encode_char(self) -> None:
         self.assertEqual(gen.encode_char("我"), "gcbb")  # U+6211
         self.assertEqual(gen.encode_char("好"), "fjhn")  # U+597D

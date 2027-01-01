@@ -4,7 +4,8 @@
 Order source: schemas/kinfx-quick/ms_quick_order.tsv, the full candidate list
 of every code as Windows 11 Pro shows it (captured with tools/mscapture).
 Each code's rows are written in that order and the dict uses `sort: original`,
-so librime shows exactly the Windows sequence on every page, not only page 1.
+so librime shows the Windows sequence on every page. The zx symbol menu
+places common HK punctuation before the captured symbols.
 
 Coverage: characters that Windows does not list on a code but Cangjie 5 /
 the rime-quick supplement do (HK glyphs such as 㗎, 𠻹 and Ext-A/B forms) are
@@ -190,14 +191,14 @@ HKSCS_CODES: list[tuple[str, str, int]] = [
     ("𥯤", "hq", 1),
 ]
 
-# Extra punctuation on zx, after the Windows trio (‵︱︾). Weight 0.
-ZX_PUNCT = "，。、；：？！…—～（）「」『』【】《》·○●□■→←↑↓×÷＋－＝°℃©®※〇"
+# The shipped zx menu puts HK punctuation before the Windows trio (‵︱︾).
+ZX_PREFIX = "，。、；：「」『』（）【】《》！？…—·～→←↑↓✓✗★☆●○■□▲△◆◇€£￥°℃㎡±×÷≠≤≥＋－＝①②③④⑤⑥⑦⑧⑨⑩©®™"
 
 
 def overlay_rows() -> list[tuple[str, str, int]]:
     rows = [(ch, code, 0) for ch, code in VARIANT_CODES]
     rows.extend(HKSCS_CODES)
-    rows.extend((ch, "zx", 0) for ch in ZX_PUNCT)
+    rows.extend((ch, "zx", 0) for ch in "※〇")
     return rows
 
 
@@ -207,11 +208,15 @@ def append_overlays(
 ) -> list[tuple[str, str, int]]:
     """Insert overlay rows after the last existing row of the same code.
 
-    A code Windows does not list is appended. Existing (char, code) pairs are
-    left where they are, so a measured Windows prefix cannot move.
+    A code Windows does not list is appended. Only the built-in zx punctuation
+    precedes captured candidates.
     """
-    extras = overlay_rows() if extras is None else extras
     seen = {(ch, code) for ch, code, _w in rows}
+    if extras is None:
+        extras = overlay_rows()
+        prefix = [(ch, "zx", 0) for ch in ZX_PREFIX if (ch, "zx") not in seen]
+        start = next((i for i, row in enumerate(rows) if row[1] == "zx"), len(rows))
+        rows = rows[:start] + prefix + rows[start:]
     extra_by_code: dict[str, list[tuple[str, str, int]]] = {}
     for ch, code, w in extras:
         if (ch, code) in seen:
@@ -243,8 +248,10 @@ def assert_ms_order(rows: list[tuple[str, str, int]], ms: dict[str, list[str]]) 
         grouped.setdefault(code, []).append(ch)
     bad = []
     for code, want in ms.items():
-        got = grouped.get(code, [])[: len(want)]
-        if got != want:
+        got = grouped.get(code, [])
+        if code == "zx" and got[: len(want)] != want:
+            want = [ch for ch in ZX_PREFIX if ch not in want] + want
+        if got[: len(want)] != want:
             bad.append(code)
     if bad:
         raise SystemExit("Windows order lost on: " + " ".join(bad[:20]))

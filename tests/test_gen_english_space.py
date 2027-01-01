@@ -44,6 +44,20 @@ class TwoLetterUnsafeTest(unittest.TestCase):
 
 
 class ModelHelpersTest(unittest.TestCase):
+    def test_model_ignores_empty_words_and_zero_frequencies(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            order, single, essay, en = [root / name for name in ("order", "single", "essay", "en")]
+            order.write_text("th\t芽\nan\t明\n", encoding="utf-8")
+            single.write_text("e\t水\n", encoding="utf-8")
+            en.write_text("---\n...\nthe\tthe\t100\nan\tan\t100\n", encoding="utf-8")
+            for corpus, expected in [("\t50\n芽水\t²\n芽水\t10\n", 5000.0), ("芽水\t0\n", 0.0)]:
+                with self.subTest(corpus=corpus):
+                    essay.write_text(corpus, encoding="utf-8")
+                    rates = gen.build(order, single, essay, en, 10)
+                    self.assertEqual(rates["the"], expected)
+                    self.assertGreater(rates["an"], 1.0)
+
     def test_code_cost(self) -> None:
         # 2-letter rank 1: 2 keys. 2-letter rank 10: letters + 1 page + digit.
         self.assertEqual(gen.code_cost("vd", 1), 2)
