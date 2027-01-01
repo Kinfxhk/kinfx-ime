@@ -84,10 +84,10 @@ def build(order_tsv: Path, single_tsv: Path, essay: Path, en_dict: Path, max_len
     end: Counter = Counter()
     for line in essay.read_text(encoding="utf-8").splitlines():
         parts = line.rstrip("\r\n").split("\t")
-        if len(parts) < 2 or not parts[1].isdigit():
+        if len(parts) < 2 or not parts[1].isdecimal():
             continue
         word, f = parts[0], int(parts[1])
-        if not all(ch in best for ch in word):
+        if not word or not f or not all(ch in best for ch in word):
             continue
         for ch in word:
             uni[ch] += f

@@ -27,6 +27,7 @@ code point: hex digits 0–f are mapped to a–p (我 U+6211 → gcbb).
 from __future__ import annotations
 
 import argparse
+import re
 from collections import defaultdict
 from pathlib import Path
 
@@ -112,6 +113,9 @@ def encode_char(ch: str) -> str:
 
 
 def decode_code(code: str) -> str:
+    # One a-p letter per hex digit, with no padding. A 'q' would expand to "10".
+    if not re.fullmatch(r"a|[b-p][a-p]{0,5}", code):
+        raise ValueError(f"invalid association code: {code!r}")
     return chr(int("".join(format(ord(c) - ord("a"), "x") for c in code), 16))
 
 
