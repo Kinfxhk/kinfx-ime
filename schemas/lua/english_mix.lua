@@ -2460,6 +2460,12 @@ function process(key, env)
       -- start at a Windows code boundary, so track them as a possible word.
       S.tracking, S.raw, S.pending, S.known = true, rest, "", #rest
       S.known_en = en_prefix(env, rest) and #rest or 0
+      -- If this transition just entered an approved mixed rescue boundary
+      -- (e.g. vdof), rebuild the menu filter hint now so it matches the final
+      -- state before any later option refresh (Shift+Space).
+      if R.alive and rescue_is_mixed(env) and ctx:is_composing() then
+        with_guard(function() pcall(function() ctx:refresh_non_confirmed_composition() end) end)
+      end
     end
     return kAccepted
   end
@@ -2484,18 +2490,26 @@ function process(key, env)
       env.camel_raw, env.camel_cap = S.raw, cap
       return kAccepted
     end
-    -- Keep 1-letter camelCase (iPhone/eSIM/xAI), 3+ letter runs (macOS), and
-    -- listed 2-letter names in Latin; 2-letter Sucheng codes (vd + API -> 好API)
-    -- still top out as Chinese.
+    -- Single-letter lowercase before uppercase (iPhone, iPad, eSIM, xAI):
+    -- keep the whole token in one native `uppercase` composition so inline
+    -- preedit, caret movement, Backspace, and blur see the complete word.
+    if S.tracking and #S.raw == 1 then
+      local stem = S.raw
+      reset()
+      set_input(ctx, stem .. cap)
+      return kAccepted
+    end
+    -- Keep 3+ letter runs (macOS) and listed 2-letter names in Latin; 2-letter
+    -- Sucheng codes (vd + API -> 好API) still top out as Chinese.
     if S.tracking and S.raw ~= "" and (#S.raw ~= 2 or env.names[S.raw]) then
       commit_word(env, ctx, S.raw)
       return kNoop
     end
-    -- Single-letter lowercase before uppercase (iPhone, iPad, eSIM, xAI) stays Latin;
-    -- non-English 2-letter Sucheng codes (vd + API -> 好API) still top out as Chinese.
     if input:match("^[a-z]+$") and #input == 1 then
-      commit_word(env, ctx, input)
-      return kNoop
+      local stem = input
+      reset()
+      set_input(ctx, stem .. cap)
+      return kAccepted
     end
   end
 
