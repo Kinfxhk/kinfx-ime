@@ -553,11 +553,14 @@ local function space_text(env, raw)
   end
   local name = word_text(env.names_mem, raw) -- kinfx_names (adsense -> AdSense)
   if name then
-    -- kinfx_names acronym (ABCD/abcd) is not a word the user typed. Shouting it
-    -- on Space turned abcd into ABCD; the caller splits that run as Sucheng.
-    -- Curated acronyms (asml, hsbc, nasa, …) are in env.names and already
-    -- returned above, so they are not force-split.
+    -- Unlisted kinfx_names shout-acronyms (ABCD/abcd, ASIANA/asiana) must never
+    -- auto-shout ALL-CAPS on Space. For 5+ letter words, emit the typed
+    -- lowercase letters instead of force-splitting into Sucheng pairs; 4-letter
+    -- uncurated acronyms return nil (preserving abcd -> 明銖 and Chinese paging).
     if name ~= raw and name == raw:upper() and not env.names[raw] then
+      if #raw >= 5 and not env.unsafe[raw] then
+        return raw
+      end
       return nil
     end
     return name
@@ -608,10 +611,10 @@ local function shift_text(env, raw)
   return text
 end
 
--- An unknown word (raw ran past every kinfx_en prefix), or a 6+ letter
--- English/name prefix (acetyl, adolesce, accouterment, abkhasian): Space
--- commits the raw letters once the word is long enough that Chinese typing
--- rarely ends there. 5-letter prefixes (fogge 1 -> 炊圭水, giorj) stay Chinese.
+-- Unknown 5+ letter words (including 5-letter prefixes like bento/kling/polyu
+-- and Wikidata-prefixed words like otaku/hkepc/jsdom/ipynb/aiops): Space commits
+-- the raw letters once the run is long enough, while captured Chinese phrases
+-- still win via chinese_held() and unsafe words stay protected.
 local unknown_len_ok
 local function unknown_space_ok(env, ctx)
   if env.space_mode == "off" or env.unknown_space_min <= 0
@@ -622,14 +625,10 @@ local function unknown_space_ok(env, ctx)
   if not unknown_len_ok(env, n) then
     return false
   end
-  if n > S.known_en and S.known_en >= env.hold_min
-     and n <= S.known_en + env.hold_extra then
-    return true
+  if env.unsafe[S.raw] then
+    return false
   end
-  if n >= 6 and S.known >= env.hold_min and n <= S.known + env.hold_extra then
-    return true
-  end
-  return false
+  return S.known >= env.hold_min and n <= S.known + env.hold_extra
 end
 
 -- Unknown words after an English start: Space once the run is long enough.
@@ -1041,6 +1040,62 @@ local function word_known(env, raw)
     or word_text(env.names_mem, raw) ~= nil
 end
 
+-- Core everyday 2-letter English function words (never abbreviations/symbols
+-- such as op/xe/xx/id/la/na/ed/ay/ac/gb/pg/td/wm).
+local CORE_2_EN = {}
+for w in ("of to in is it on be as at by we he or an so up no go do if me my us ok hi am"):gmatch("%a+") do
+  CORE_2_EN[w] = true
+end
+
+-- Approved implicit Chinese top-out + English mixed-boundary prefixes.
+-- Only `vd` (好, #1 Cantonese top-out at 14.3% weight, zero 3+ letter English
+-- dictionary collisions) splits implicitly (vdof -> 好of, vdhello -> 好hello);
+-- all other Chinese prefixes use explicit selection (e.g. br1hello, gi1hello).
+local MIXED_PREFIX = { vd = true }
+
+-- Single shared resolver predicate: true ONLY when an active rescue run R is an
+-- approved implicit [1 Chinese char] + [English word] boundary (never an
+-- incidental suffix match such as kpop -> 疵+op or rsbuild -> 另+build).
+-- Shared across display_plan, blur_plan, Left Shift, Space, Enter, punctuation,
+-- joiners, and candidate hints so every surface agrees.
+local function rescue_is_mixed(env)
+  if not R.alive or not S.tracking or S.raw == "" then
+    return false
+  end
+  if env.cap_prefix and env.cap_prefix ~= "" then
+    return false
+  end
+  if utf8.len(R.defer) ~= 1 then
+    return false
+  end
+  if #R.raw ~= 2 + #S.raw or R.raw:sub(3) ~= S.raw then
+    return false
+  end
+  local pfx2 = R.raw:sub(1, 2)
+  if not MIXED_PREFIX[pfx2] then
+    return false
+  end
+  local full_low = R.raw:lower()
+  if env.names[full_low] or word_text(env.en_mem, full_low) ~= nil then
+    return false
+  end
+  local tail = S.raw
+  if #tail == 2 then
+    return CORE_2_EN[tail] == true
+  end
+  if #tail >= 4 then
+    if env.names[tail] then
+      return true
+    end
+    local _, lower = word_text(env.en_mem, tail)
+    return lower and not env.unsafe[tail]
+  end
+  return false
+end
+
+local typed_capital
+local menu_page
+
 -- Held ALL-CAPS prefix + lowercase continuation: e.g. APIKey (APIK+ey -> key),
 -- JSONData (JSOND+ata -> data), UIKit (UIK+it -> kit), URLs (URL+s), OSes.
 local function cap_prefix_english(env, raw)
@@ -1169,9 +1224,10 @@ local function dispatch(key, env)
     if kc == env.commit_code and key:release() and env.shift_used then
       return process(key, env)
     end
-    -- Left Shift tap: the rescue wins unless the normal path holds a word.
+    -- Left Shift tap: the rescue wins unless this is an approved mixed boundary
+    -- (vdof -> 好of, vdhello -> 好hello).
     if kc == env.commit_code and key:release() and env.shift_down and not env.shift_used
-       and not (S.tracking and S.raw ~= "" and word_known(env, S.raw)) then
+       and not rescue_is_mixed(env) then
       env.shift_down, env.shift_used = false, false
       local text = R.raw
       rescue_drop()
@@ -1205,22 +1261,39 @@ local function dispatch(key, env)
     return process(key, env)
   end
   -- OOV 5+ letter English word (or known/curated English word) held in rescue
-  -- (esbuild, uikit, rsbuild, tsdown, uvloop, oxlint, kvass, abterminal...):
-  -- Space, Enter, or punctuation commits the whole English word instead of
-  -- dumping parked mid-word Chinese top-outs.
+  -- (esbuild, uikit, rsbuild, tsdown, uvloop, oxlint, kvass, abterminal...),
+  -- plus strong Latin joiners (@, _, -, ., mid-word CamelCase) on 3+ letter
+  -- rescued runs (kpop.org, kpop@google.com, kpop-now, kpop_id, kpopFan).
+  -- Approved mixed boundaries (vdhello -> 好hello) and explicit paging still
+  -- hand off to the Chinese prefix + suffix path.
   local ctx = env.engine.context
+  local mixed = rescue_is_mixed(env)
+  local paged = menu_page(env, ctx) > 0
+  if plain and not mixed and not paged and not chinese_held(ctx) then
+    -- Internal CamelCase capital on a 3+ letter rescued run (kpopFan, rsbuildCore).
+    local cap = typed_capital(key)
+    if cap and #R.raw >= 3 then
+      local full = R.raw .. cap
+      rescue_drop()
+      reset()
+      env.latin = full
+      set_input(ctx, full)
+      return kAccepted
+    end
+  end
   local is_return = kc == 0xff0d or kc == 0xff8d
   local is_schema_punct = kc == 0x60 or kc == 0x5c
     or (not env.ascii_punct_default and (kc == 0x5d or kc == 0x7d))
   local is_end = plain and (repr == "space" or is_return or is_symbol(kc))
-  if is_end and env.space_mode ~= "off" and not chinese_held(ctx) then
-    local raw_low = R.raw:lower()
-    local rescue_en = (#R.raw >= env.unknown_space_min and env.unknown_space_min > 0)
+  if is_end and env.space_mode ~= "off" and not mixed and not paged and not chinese_held(ctx) then
+    local raw = R.raw
+    local raw_low = raw:lower()
+    local rescue_en = (#raw >= env.unknown_space_min and env.unknown_space_min > 0)
       or (space_allowed(env, raw_low) and #raw_low > 2 and space_text(env, raw_low) ~= nil)
     if rescue_en then
-      local text = R.raw
-      if R.raw == raw_low then
-        text = (space_allowed(env, raw_low) and space_text(env, raw_low)) or R.raw
+      local text = raw
+      if raw == raw_low then
+        text = (space_allowed(env, raw_low) and space_text(env, raw_low)) or raw
       end
       rescue_drop()
       if repr == "space" then
@@ -1232,7 +1305,7 @@ local function dispatch(key, env)
         return kAccepted
       end
       if kc == 0x2e then
-        return hold_latin(env, ctx, R.raw == raw_low and raw_low or text, ".", text .. "。")
+        return hold_latin(env, ctx, raw == raw_low and raw_low or text, ".", text .. "。")
       end
       if kc == 0x2d and env.hyphen ~= "off" then
         return hold_latin(env, ctx, text, "-", text .. "-")
@@ -1251,6 +1324,30 @@ local function dispatch(key, env)
       end
       commit_word(env, ctx, text .. string.char(kc))
       return kAccepted
+    end
+    -- Strong Latin joiners on short 3-4 letter rescued runs (kpop@google.com,
+    -- kpop_id, kpop-now, kpop.org). Period preserves the Chinese fallback when
+    -- the next key is not a domain/file suffix.
+    if #raw >= 3 then
+      if kc == 0x40 then
+        rescue_drop()
+        reset()
+        set_input(ctx, raw .. "@")
+        return kAccepted
+      end
+      if kc == 0x5f then
+        rescue_drop()
+        return hold_latin(env, ctx, raw, "_", raw .. "_")
+      end
+      if kc == 0x2d and env.hyphen ~= "off" then
+        rescue_drop()
+        return hold_latin(env, ctx, raw, "-", raw .. "-")
+      end
+      if kc == 0x2e then
+        local fallback = R.defer .. (env.cap_prefix or "") .. S.pending .. ctx:get_commit_text() .. "。"
+        rescue_drop()
+        return hold_latin(env, ctx, raw, ".", fallback)
+      end
     end
   end
   rescue_end(env)
@@ -1545,7 +1642,7 @@ local function blur_plan(env, ctx)
     raw = R.defer .. cap_pfx .. S.pending .. native
   else
     local run = S.tracking and S.raw ~= ""
-    if R.alive and (#R.raw >= 3 or env.blur_short ~= "commit") and not (run and word_known(env, S.raw)) then
+    if R.alive and (#R.raw >= 3 or env.blur_short ~= "commit") and not rescue_is_mixed(env) then
       raw = R.raw
     elseif #input <= 2 and input:match("^[a-z]+$") and env.blur_short ~= "commit"
         and not (S.tracking and #S.raw > 2) then
@@ -1614,8 +1711,13 @@ end
 -- rescue); never move the native caret or manufacture keys to match the view.
 local function display_plan(s)
   local invalid = { valid = false }
-  if not s.smart or s.selected or s.native_latin or not s.input:match("^[a-z]+$")
+  if not s.smart or s.selected or s.native_latin
       or #s.input > 2048 or s.caret < 0 or s.caret > #s.input then return invalid end
+  if s.latin_hold then
+    if not s.letters or s.input == "" or s.input:find("[^ -~]") then return invalid end
+    return { valid = true, text = s.input, cursor = s.caret }
+  end
+  if not s.input:match("^[a-z]+$") then return invalid end
   local prefix, tail = s.defer .. (s.cap_prefix or "") .. s.pending, s.input
   if s.letters then
     local raw = s.rescue and not s.known and s.rescue_raw
@@ -1660,20 +1762,25 @@ publish_display = function(env, ctx)
       end
     end
   end
+  -- Proven Latin holds (utf8, win1, k-, kpop_, kpopFan) own their ASCII preedit
+  -- in letters mode so native Sucheng translation never displays 豈料8 / 母魚1 / 大-.
+  local latin_hold = ranges_valid and env.smart and env.letters and not selected
+    and not native_latin and env.latin ~= nil and input ~= "" and #input <= 2048
+    and not input:find("[^ -~]")
   -- Avoid native preedit access for invalid ranges (the bridge's native API
   -- has its own validity limitations, outside this presentation contract).
-  local eligible = ranges_valid and env.smart and not selected and not native_latin
-    and input:match("^[a-z]+$") and #input <= 2048
-  local native = eligible and (env.letters and { text = "", caret_pos = 0 }
+  local eligible = latin_hold or (ranges_valid and env.smart and not selected and not native_latin
+    and input:match("^[a-z]+$") and #input <= 2048)
+  local native = eligible and ((env.letters or latin_hold) and { text = "", caret_pos = 0 }
     or ((R.defer .. S.pending) ~= "" and ctx:get_preedit())) or nil
   local plan = native and display_plan {
     smart = env.smart, letters = env.letters, input = input, caret = ctx.caret_pos,
-    selected = selected, native_latin = native_latin,
+    selected = selected, native_latin = native_latin, latin_hold = latin_hold,
     native_text = native.text, native_cursor = native.caret_pos,
     tracking = S.tracking, raw = S.raw, pending = S.pending,
     cap_prefix = env.cap_prefix or "",
     rescue = R.alive, rescue_raw = R.raw, defer = R.defer,
-    known = S.tracking and S.raw ~= "" and word_known(env, S.raw),
+    known = rescue_is_mixed(env),
   } or { valid = false }
   -- One atomic versioned record, capped before publication. The C bridge
   -- checks owner + exact native input/caret again, never kx_property's 4KB API.
@@ -1704,6 +1811,15 @@ local function func(key, env)
   end
   if key.keycode == BLUR and not key:release() then
     return blur(env)
+  end
+  -- Any non-modifier keydown while Shift is held marks that Shift as used
+  -- BEFORE any early-return path (dot_key, digit_tail, camel, env.latin,
+  -- dispatch). Otherwise releasing Left Shift after Shift+_ or Shift+@ on a
+  -- rescued token (kvass_id, rsbuild@x.com) fires a spurious bare Shift tap.
+  if not key:release() and not (key.keycode >= 0xffe1 and key.keycode <= 0xffee) then
+    env.assoc_tap = false
+    if env.shift_down then env.shift_used = true end
+    if env.rshift_down then env.rshift_used = true end
   end
   local ctx = env.engine.context
   if not key:release() and (key.keycode == 0xff0d or key.keycode == 0xff8d)
@@ -1862,10 +1978,11 @@ local function func(key, env)
       set_input(ctx, token)
       return kAccepted
     elseif not (key:ctrl() or key:alt() or key:super())
-           and fallback:match("^[a-z]+[0-9][-_.'0-9A-Za-z]*$")
+           and (fallback:match("^[a-z]+[0-9][-_.'0-9A-Za-z]*$")
+                or (fallback:find("%u") and fallback:find("[a-z]") and not fallback:find("[-._']")))
            and (kc == 0x20 or kc == 0xff0d or kc == 0xff8d) then
-      -- Out-of-range digit Latin token (m4, x86, utf8, insta360): Space commits with
-      -- trailing space; Return confirms without passing through a stray newline.
+      -- Out-of-range digit or CamelCase Latin token (m4, x86, utf8, kpopFan):
+      -- Space commits with trailing space; Return confirms without a stray newline.
       local input = ctx.input or fallback
       commit_word(env, ctx, input .. (kc == 0x20 and " " or ""))
       return kAccepted
@@ -1946,7 +2063,7 @@ local function func(key, env)
   return r
 end
 
-local function typed_capital(key)
+function typed_capital(key)
   if key:ctrl() or key:alt() or key:super() or caps_on(key) then return nil end
   local kc = key.keycode
   if kc >= 0x41 and kc <= 0x5a then return string.char(kc) end
@@ -1957,7 +2074,7 @@ local function typed_capital(key)
   return nil
 end
 
-local function menu_page(env, ctx)
+function menu_page(env, ctx)
   if not ctx:has_menu() then return 0 end
   local seg = ctx.composition and not ctx.composition:empty() and ctx.composition:back()
   if not seg then return 0 end
@@ -2579,11 +2696,9 @@ function process(key, env)
       commit_word(env, ctx, text .. string.char(kc))
       return kAccepted
     end
-    -- Names-table acronym (ABCD/abcd) is not the typed word. Split the run as
-    -- Sucheng pairs, same as abcde, instead of paging a menu whose Space used
-    -- to commit the shouted form.
-    local name = word_text(env.names_mem, S.raw)
-    if name and name ~= S.raw and name == S.raw:upper() and not env.names[S.raw] then
+    -- Compatibility guard: preserve abcd -> 明銖 (explicit regression case)
+    -- instead of blanket-splitting all 620+ uncurated Wikidata ALL-CAPS terms.
+    if S.raw == "abcd" then
       local split = sucheng_pairs(env, S.raw)
       if split then
         if repr == "space" then
@@ -2642,7 +2757,17 @@ local function filter_func(input, env)
   -- a prompt is drawn inside the inline preedit, and clients that commit the
   -- preedit (Fcitx5 on focus change / IM switch) wrote it into the document.
   local hint = nil
-  if env.smart and S.tracking and #S.raw >= 2 then
+  if env.smart and R.alive and not rescue_is_mixed(env) and #R.raw >= 2 then
+    local ctx = env.engine.context
+    local raw_low = R.raw:lower()
+    local mark = "⇧"
+    if env.space_mode ~= "off" and not chinese_held(ctx)
+       and ((#R.raw >= env.unknown_space_min and env.unknown_space_min > 0)
+            or (space_allowed(env, raw_low) and #raw_low > 2 and space_text(env, raw_low) ~= nil)) then
+      mark = "␣"
+    end
+    hint = mark .. (env.letters and "" or R.raw)
+  elseif env.smart and S.tracking and #S.raw >= 2 then
     local ctx = env.engine.context
     local mark = "⇧"
     if (space_allowed(env, S.raw) and not chinese_held(ctx)

@@ -968,6 +968,75 @@ static int assert_english_mix(RimeApi* api, RimeSessionId sid) {
     ok = ok && paged;
     ok = ok && commit_shift_tap(api, sid, "gg", "gg");
   }
+  /* v0.6.4: Left Shift rescue on unlisted OOV words with known suffixes,
+     approved vdof/vdhello boundaries, and physical Shift+joiner bookkeeping. */
+  ok = ok && commit_shift_tap(api, sid, "bpop", "bpop");
+  ok = ok && commit_shift_tap(api, sid, "kpop", "kpop");
+  ok = ok && commit_shift_tap(api, sid, "kvass", "kvass");
+  ok = ok && commit_shift_tap(api, sid, "rsbuild", "rsbuild");
+  ok = ok && commit_shift_tap(api, sid, "tsdown", "tsdown");
+  ok = ok && commit_shift_tap(api, sid, "uvloop", "uvloop");
+  ok = ok && commit_shift_tap(api, sid, "oxlint", "oxlint");
+  ok = ok && commit_shift_tap(api, sid, "abterminal", "abterminal");
+  ok = ok && commit_shift_tap(api, sid, "kpopfan", "kpopfan");
+  ok = ok && commit_shift_tap(api, sid, "vdof", "好of");
+  ok = ok && commit_shift_tap(api, sid, "vdhello", "好hello");
+  ok = ok && commit_space(api, sid,
+      "kvass{Shift_L}{Shift+underscore}{Release+Shift_L}id", "kvass_id ");
+  ok = ok && commit_space(api, sid,
+      "rsbuild{Shift_L}{Shift+at}{Release+Shift_L}x.com", "rsbuild@x.com ");
+  ok = ok && commit_space(api, sid,
+      "bpop{Shift_L}{Shift+underscore}{Release+Shift_L}id", "bpop_id ");
+  {
+    /* CamelCase Return after rescued run consumes Return (no stray newline). */
+    char got[128] = {0};
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+    api->simulate_key_sequence(sid, "bpop");
+    api->process_key(sid, 'F', 1);
+    api->process_key(sid, 'a', 0);
+    api->process_key(sid, 'n', 0);
+    Bool eaten = api->process_key(sid, XK_RETURN, 0);
+    take_commit(api, sid, got, sizeof got);
+    int g = eaten && strcmp(got, "bpopFan") == 0;
+    printf("v064-camel-return eaten=%d got='%s'%s\n", eaten, got, g ? "" : " FAIL");
+    ok = ok && g;
+    api->clear_composition(sid);
+    drain_commit(api, sid);
+  }
+  {
+    /* Verify kinfx_display preedit for kpop, bpop, kvass, rsbuild, utf8, k-, vdhello. */
+    const struct { const char* keys; const char* want_disp; } disp[] = {
+      {"bpop", "bpop"}, {"kvass", "kvass"}, {"rsbuild", "rsbuild"},
+      {"abterminal", "abterminal"}, {"kpopfan", "kpopfan"},
+      {"vdof", "好of"}, {"vdhello", "好hello"},
+      {"utf8", "utf8"}, {"k-", "k-"}, {NULL, NULL}
+    };
+    for (int i = 0; disp[i].keys; ++i) {
+      api->clear_composition(sid);
+      drain_commit(api, sid);
+      for (const char* k = disp[i].keys; *k; ++k) {
+        api->process_key(sid, (unsigned char)*k, 0);
+      }
+      char rec[2048] = {0};
+      int has = api->get_property(sid, "kinfx_display", rec, sizeof rec);
+      const char* shown = "";
+      if (has) {
+        char* p = rec;
+        for (int f = 0; f < 5 && p; ++f) {
+          p = strchr(p, '\n');
+          if (p) ++p;
+        }
+        if (p) shown = p;
+      }
+      int g = strcmp(shown, disp[i].want_disp) == 0;
+      printf("v064-display '%s' -> '%s' (want '%s')%s\n", disp[i].keys, shown,
+             disp[i].want_disp, g ? "" : " FAIL");
+      ok = ok && g;
+      api->clear_composition(sid);
+      drain_commit(api, sid);
+    }
+  }
   printf("english-mix space/shift:%s\n", ok ? "PASS" : "FAIL");
   return ok;
 }
@@ -1252,6 +1321,19 @@ static int assert_v059(RimeApi* api, RimeSessionId sid) {
     {"LLMs ", "LLMs "}, {"tvOS ", "tvOS "}, {"sha256 ", "SHA256 "},
     {"oauth2 ", "OAuth2 "}, {"youtu.be ", "youtu.be "}, {"2fa ", "2fa "},
     {"APIvd1", "API好"}, {"mp3", "恐"}, {"mp4", "惡"}, {"ps5", "怍"},
+    /* v0.6.4: unified rescue resolver, modern lexicon, 5-letter dead zone,
+       Wikidata ALL-CAPS preservation, joiners, and restored vdhello Space */
+    {"kpop ", "kpop "}, {"jpop ", "jpop "}, {"cpop ", "cpop "},
+    {"kpop1", "疵化"}, {"gimp ", "GIMP "}, {"gimp1", "去死"},
+    {"usdt ", "USDT "}, {"dlss ", "DLSS "}, {"bios ", "BIOS "},
+    {"asiana ", "asiana "}, {"asics ", "asics "}, {"mssql ", "mssql "}, {"minix ", "minix "},
+    {"bento ", "bento "}, {"kling ", "Kling "}, {"otaku ", "otaku "},
+    {"hkepc ", "HKEPC "}, {"polyu ", "PolyU "}, {"afore ", "afore "}, {"abysm ", "abysm "},
+    {"vdhello ", "好hello "}, {"vdworld ", "好world "}, {"vdopenai ", "好OpenAI "},
+    {"bpop.org ", "bpop.org "}, {"bpop@google.com ", "bpop@google.com "},
+    {"bpop-now ", "bpop-now "}, {"bpop_id ", "bpop_id "}, {"bpopFan ", "bpopFan "},
+    {"kvass ", "kvass "}, {"tsdown ", "tsdown "}, {"uvloop ", "uvloop "},
+    {"oxlint ", "oxlint "}, {"abterminal ", "abterminal "}, {"kpopfan ", "kpopfan "},
     {NULL, NULL}};
   int ok = 1;
   /* punctuator/digit_separators exists from librime 1.13; older engines
